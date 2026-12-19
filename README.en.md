@@ -1,0 +1,27 @@
+# PixSat Go
+
+A web tool to **quickly search Landsat 4-9 and Sentinel-2 images** over an area of your choice, preview them and **export them as JPG or GeoTIFF**. Built for teachers who prepare a lesson or look for images to work on in [EduPixSat](https://edupixsat.grweb.fr/). No installation, no account, no API key. Interface in French, English, Spanish, Portuguese and Turkish.
+
+Author: Gwenaël Régnier — contact: edupixsat@grweb.fr
+
+**Try it online: <https://pixsatgo.grweb.fr/>** — source code: <https://github.com/gwenael-regnier/PixSatGo>
+
+## What it does
+
+- pan the map or search a place, then draw the study area;
+- list available images over the area: Landsat 4 to 9 (since 1982) and Sentinel-2 (since 2015);
+- filter by satellite, cloud cover and tile; merge same-day tiles;
+- export the image over the drawn area as **JPG** or as a **16-bit WGS 84 GeoTIFF** (for EduPixSat);
+- show night lights (VIIRS, NASA GIBS); save, name and reload the study area as GeoJSON.
+
+## Use
+
+Open `PixSatGo.html` in a recent browser. An Internet connection is required. To publish it, copy the file to any web server: there is nothing to build.
+
+## Data credits
+
+PixSat Go hosts no imagery: it queries public services (USGS Landsat via Microsoft Planetary Computer, Copernicus Sentinel-2 via Earth Search, NASA GIBS, OpenStreetMap). Data remain subject to their providers' terms. If you publish an exported Sentinel-2 image, add "Contains modified Copernicus Sentinel data [year]". See `THIRD-PARTY-NOTICES.md`.
+
+## Licence
+
+MIT License, © 2026 Gwenaël Régnier. See `LICENSE`. Citation: see `CITATION.cff`.

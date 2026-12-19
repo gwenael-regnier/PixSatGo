@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixSat Go</title>
+<meta name="author" content="Gwenaël Régnier">
+<!-- PixSat Go v1.0 · Gwenaël Régnier · 2026 · Licence MIT (voir LICENSE) · recherche rapide d'images Landsat 4-9 / Sentinel-2 pour EduPixSat -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#14232e;--mut:#6b7a86;--line:#e3e9ee;--bg:#eef2f5;--acc:#0f7b86;--acc-d:#0a5961;--navy:#0c2b3a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:340px 1fr;grid-template-rows:100%}
+/* encart « zone d'étude » (mis en avant) */
+.zbox{border:1px solid #f0d9a0;background:#fffaf0;border-radius:11px;padding:8px 10px;display:grid;gap:7px}
+.zbox.on{border-color:#e8a400;background:#fff3d6}
+.zbox.idle{border-style:dashed;opacity:.72}
+.zt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#8a6200}
+.zt b{text-transform:none;letter-spacing:0;color:var(--ink);font-size:12.5px}
+.zbtn{display:flex;gap:6px}
+.zbtn button{padding:6px 9px;font-size:12.5px;white-space:nowrap}
+.zbtn .zmain{flex:1;border-color:#e8a400;color:#8a6200;font-weight:600;background:#fff}
+#ftoggle{display:none;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:#f4f8fa;text-align:left;padding:9px 14px;font-weight:600;color:var(--acc-d);align-items:center;justify-content:space-between}
+
+aside{display:flex;flex-direction:column;min-height:0;background:#fff;box-shadow:2px 0 14px rgba(12,43,58,.12);z-index:2}
+.brand{display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;background:linear-gradient(135deg,#0c2b3a 0%,#0f6672 100%)}
+.brand h1{font-size:20px;line-height:1.1;margin:0;font-weight:700;letter-spacing:.2px}
+.brand small{display:block;margin-top:2px;opacity:.78;font-size:11.5px}
+.ver{margin-left:auto;font-size:11px;background:rgba(255,255,255,.16);padding:2px 9px;border-radius:99px}
+.brand select.ver{width:auto;margin-left:0;border:0;color:#fff;cursor:pointer;font:inherit;font-size:11px;font-weight:700;background:rgba(255,255,255,.28);padding:2px 6px;border-radius:99px;box-shadow:none}
+.brand select.ver option{color:#14232e}
+@media(max-width:800px){.brand select.ver{font-size:13px;padding:3px 6px}}
+.filters{padding:12px 16px 14px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+label.t{font-size:11.5px;color:var(--mut);display:block;margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+label.t b{color:var(--acc);text-transform:none;letter-spacing:0}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=date],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(15,123,134,.15)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.search{display:flex;gap:6px}
+.search button{width:40px;padding:0;font-size:18px;color:var(--acc)}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 11px;cursor:pointer;color:var(--ink);transition:background .15s}
+button:hover{background:#eef7f8}
+button.go{background:linear-gradient(135deg,var(--acc),var(--acc-d));color:#fff;border:0;font-weight:600;width:100%;padding:10px;box-shadow:0 2px 6px rgba(10,89,97,.3)}
+button.go:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default;filter:none}
+.small{font-size:12px;color:var(--mut)}
+.status{padding:7px 16px;font-size:12.5px;color:var(--mut);border-bottom:1px solid var(--line);background:#fafcfd}
+.status.err{color:#b0302a}
+#list{flex:1;overflow:auto;min-height:0}
+.item{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 14px 9px 18px;border-bottom:1px solid #eff3f6;position:relative;cursor:pointer}
+.item:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:var(--c,#999)}
+.item:hover{background:#f2f8f9}
+.item.mrg{background:#f1f4f6}
+.item.mrg:hover{background:#e8eef1}
+.item.sel,.item.mrg.sel{background:#dff0f2}
+.item .d{font-weight:650}
+.item .m{font-size:11.5px;color:var(--mut)}
+.cl{font-size:12px;font-weight:650;border-radius:99px;padding:2px 10px;background:#e4f4ec;color:#1b7a4b;white-space:nowrap}
+.cl.m{background:#fff2d8;color:#9a6200}.cl.h{background:#fde6e4;color:#b0302a}
+.more{padding:12px 18px;font-weight:600;color:var(--acc-d);cursor:pointer;border-bottom:1px solid #eff3f6}
+.more:hover{background:#f2f8f9}
+.empty{padding:18px 16px;color:var(--mut);font-size:13px}
+.foot{padding:7px 16px;font-size:11px;color:var(--mut);border-top:1px solid var(--line)}
+#mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0}
+.pill{position:absolute;left:50%;transform:translateX(-50%);z-index:700;background:rgba(12,43,58,.92);color:#fff;border-radius:99px;padding:8px 18px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;white-space:nowrap;align-items:center;gap:9px}
+.pill.on{display:flex}
+#zbanner{top:12px}
+#work{top:12px}
+#hint{top:56px}
+#mapnote{top:100px}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#card{position:absolute;left:12px;bottom:12px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(12,43,58,.28);z-index:600;display:none}
+#card.on{display:block}
+#card .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 10px 14px;background:linear-gradient(135deg,#0c2b3a,#0f6672);color:#fff;cursor:grab;user-select:none;touch-action:none}
+#card .hd:active{cursor:grabbing}
+#card h2{font-size:14.5px;margin:0;font-weight:650}
+#card .x{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:26px;height:26px;padding:0;font-size:16px;line-height:1;cursor:pointer}
+#card .x:hover{background:rgba(255,255,255,.28)}
+#card .meta{padding:9px 14px 2px;font-size:12px;color:var(--mut)}
+#card .exp{margin:8px 14px 14px;display:grid;gap:11px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#eef2f5;border-radius:11px;padding:3px}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.seg button[data-m]{position:relative}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.seg button{border:0;background:transparent;padding:7px 4px;font-size:12.5px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;line-height:1.15}
+.seg button small{display:block;width:100%;text-align:center;opacity:.7;font-size:10.5px}
+.seg button.on{background:#fff;box-shadow:0 1px 4px rgba(12,43,58,.2);font-weight:650;color:var(--acc-d)}
+.seg button[data-m]{flex-direction:column;gap:4px}
+.nl-date-label{display:block;color:var(--mut);margin-bottom:3px;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.nl-calendar summary{padding:8px 10px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.nl-calendar[open] summary{border-color:var(--acc)}
+.nl-month-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;margin:6px 0}
+.nl-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.nl-days span{font-size:11px;color:var(--mut)}
+.nl-days button{padding:0;min-height:32px}
+.nl-days button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.nlchk{display:flex;gap:7px;align-items:center;font-size:12.5px;margin-top:7px;color:var(--ink,#10232e)}
+.leaflet-image-layer.nlimg{image-rendering:pixelated}
+.mhelp.nl{display:block}
+.mhelp{display:none;font-size:12px;color:var(--mut);padding:0 3px}
+@media(hover:none){.mhelp{display:block}}
+@media(hover:hover){
+ .seg button[data-tip]:hover::after,.seg button[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:190px;background:#10232e;color:#fff;font-size:12px;font-weight:500;line-height:1.3;padding:7px 9px;border-radius:8px;z-index:5;pointer-events:none;text-align:left;white-space:normal}
+ .seg button[data-tip]:first-child:hover::after,.seg button[data-tip]:first-child:focus-visible::after{left:0;transform:none}
+ .seg button[data-tip]:last-child:hover::after,.seg button[data-tip]:last-child:focus-visible::after{left:auto;right:0;transform:none}
+}
+.rec{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--acc-d);background:#dff0f2;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+#tilebox{padding:8px 16px;border-bottom:1px solid var(--line)}
+body.fold .filters{display:none}
+body.has #ftoggle{display:flex}
+#ftoggle{font-size:13px}
+#ftoggle span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ftoggle span:last-child{flex:none;margin-left:10px}
+.chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-3px 4px 0 10px}
+.chev.up{transform:rotate(-135deg);margin-top:3px}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.sw-true{background:linear-gradient(135deg,#3f7f45,#8fb8d9)}
+.sw-false{background:linear-gradient(135deg,#d6336c,#f08ca8)}
+.sw-xtra{background:linear-gradient(135deg,#d9822b,#2b8ec9)}
+.sw-swir{background:linear-gradient(135deg,#7a4fb5,#3fa35c)}
+.zone{display:flex;align-items:center;gap:10px}
+.zone button{flex:none;font-size:12.5px}
+.zone span{font-size:12px;color:var(--mut);line-height:1.25}
+.hnd{background:#fff;border:2px solid #e8a400;border-radius:4px;cursor:nwse-resize}
+.leaflet-container{font:inherit}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* smartphone : carte en haut, panneau en dessous (filtres repliables après la recherche), fiche en panneau du bas */
+@media(max-width:800px){
+ body{grid-template-columns:1fr;grid-template-rows:42vh 1fr;grid-template-rows:42dvh 1fr;height:100vh;height:100dvh;overflow:hidden}
+ #mapwrap{order:-1}
+ aside{box-shadow:0 -3px 14px rgba(12,43,58,.18)}
+ .brand{padding:7px 12px;gap:9px}.brand svg{width:28px;height:28px}.brand h1{font-size:16px}.brand small{font-size:10.5px;margin-top:0}
+ #tilebox{padding:6px 12px}
+ .filters{padding:8px 12px 10px;gap:8px;overflow:auto;max-height:60dvh}
+ input[type=text],input[type=date],select{font-size:16px;padding:9px 10px}
+ #ftoggle{display:flex}
+ .item{padding:11px 14px 11px 18px}
+ #card{position:fixed;left:0!important;right:0;top:auto!important;bottom:0!important;width:auto;max-height:58dvh;border-radius:16px 16px 0 0;z-index:900}
+ #card .hd{cursor:default}
+ #card .x{width:34px;height:34px;font-size:20px}
+ .seg button{padding:10px 4px}
+ #zbanner,#work,#hint,#mapnote{max-width:92%;white-space:normal;text-align:center;font-size:12.5px;padding:7px 14px}
+ .leaflet-touch .leaflet-bar a{width:34px;height:34px;line-height:34px}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#ffffff22"/><g><rect x="7" y="7" width="8" height="8" rx="1.5" fill="#2f9e8f"/><rect x="16" y="7" width="8" height="8" rx="1.5" fill="#7bc67b"/><rect x="25" y="7" width="8" height="8" rx="1.5" fill="#d9c27a"/><rect x="7" y="16" width="8" height="8" rx="1.5" fill="#1c6e8c"/><rect x="16" y="16" width="8" height="8" rx="1.5" fill="#4fb3a5"/><rect x="25" y="16" width="8" height="8" rx="1.5" fill="#9ed08f"/><rect x="7" y="25" width="8" height="8" rx="1.5" fill="#0e4d64"/><rect x="16" y="25" width="8" height="8" rx="1.5" fill="#2a8c9a"/><rect x="25" y="25" width="8" height="8" rx="1.5" fill="#b7d87a"/></g><path d="M3 31 Q20 46 37 9" stroke="#fff" fill="none" stroke-width="1.7" stroke-linecap="round"/><circle cx="37" cy="9" r="3" fill="#ffd166"/></svg>
+    <div><h1>PixSat Go</h1><small>Gwenaël Régnier · 2026</small></div>
+    <span class="ver">v1.0</span><select id="lang" class="ver" aria-label="Language"><option value="fr">FR</option><option value="en">EN</option><option value="es">ES</option><option value="pt">PT</option><option value="tr">TR</option></select>
+  </div>
+  <button id="ftoggle" type="button"><span>Filtres</span><span class="chev"></span></button>
+  <div class="filters">
+    <div class="search"><input id="q" type="text" data-ph="ph"><button id="goto" type="button" data-al="goto">→</button></div>
+    <div class="zbox" id="zbox">
+      <div class="zt"><span data-i="zoneT">Zone d'étude</span><b id="zinfo"></b></div>
+      <div class="zbtn"><button id="zdraw" type="button" class="zmain"></button><button id="zsave" type="button" data-i="zsave"></button><button id="zload" type="button" data-i="zload"></button></div>
+      <input id="zname" type="text" maxlength="40" autocomplete="off" style="display:none">
+      <input id="zfile" type="file" accept=".json,.geojson,application/json,application/geo+json" hidden>
+    </div>
+    <div><label class="t" for="sat" data-i="sat">Satellite</label><select id="sat"></select></div>
+    <div class="row" id="rowd">
+      <div style="flex:1"><label class="t" for="d0" data-i="from">Du</label><input id="d0" type="date"></div>
+      <div style="flex:1"><label class="t" for="d1" data-i="to">Au</label><input id="d1" type="date"></div>
+    </div>
+    <div id="nlbox" style="display:none">
+      <span class="nl-date-label" id="nl-date-label" data-i="nlDate">Date</span>
+      <details class="nl-calendar" id="nl-calendar">
+        <summary id="nl-date-toggle" aria-labelledby="nl-date-label nl-date-value"><span id="nl-date-value"></span></summary>
+        <div class="nl-month-nav">
+          <button type="button" id="nl-prev">‹</button>
+          <select id="nl-month" aria-labelledby="nl-date-label"></select>
+          <button type="button" id="nl-next">›</button>
+        </div>
+        <div class="nl-days" id="nl-days"></div>
+      </details>
+      <label class="nlchk"><input id="nllast" type="checkbox" checked><span data-i="nlLast">Dernière image disponible</span></label>
+    </div>
+    <div id="ccbox">
+      <label class="t" for="cc"><span data-i="cc">Nuages sur la scène · max </span><b id="ccv">30</b> %</label>
+      <input id="cc" type="range" min="0" max="100" value="30">
+    </div>
+    <label class="nlchk" id="mergebox"><input id="merge" type="checkbox" checked><span data-i="merge">Fusionner les tuiles du même jour</span></label>
+    <button class="go" id="search" type="button" data-i="search">Rechercher</button>
+  </div>
+  <div id="tilebox" style="display:none"><select id="tile"></select></div>
+  <div class="status" id="status" style="display:none"></div>
+  <div id="list"></div>
+  <div class="foot" id="foot">Données USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap</div>
+</aside>
+<div id="mapwrap">
+  <div id="map"></div>
+  <div id="zbanner" class="pill"></div>
+  <div id="work" class="pill"><i class="spin"></i><span></span></div>
+  <div id="mapnote" class="pill"></div>
+  <div id="hint" class="pill" data-i="hint">Tracez un rectangle sur la carte</div>
+  <div id="card"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<script>
+(function(){
+"use strict";
+/* PixSat Go v1.0 – Gwenaël Régnier – 2026.
+   Sources : Sentinel-2 L2A (Earth Search / AWS), Landsat 4-9 Collection 2 niveau 2 (Microsoft Planetary Computer),
+   Les fichiers sont lus à distance (COG) puis recadrés dans le navigateur.
+   Sortie : image simple = JPG 8 bits ; image multispectrale = GeoTIFF WGS 84 (EPSG:4326), 16 bits, 3 canaux dans l'ordre du rendu.
+   Valeurs = réflectance × GAIN (comme Copernicus Browser, gain 2,5) mises à l'échelle sur 0-65535 ; 0 = pas de donnée. */
+
+var MINZ = 10;        // zoom minimal pour lancer une recherche
+var MERGEMIN = 0.05;  // part minimale de la zone pour qu'une tuile serve à compléter une fusion (sans apparaître seule)
+var PARTMIN = 0.25;   // part minimale de la zone couverte pour proposer une scène partielle
+var CAP = 4000;       // scènes max par recherche
+var MAXPAGES = 40;    // pages de catalogue max par recherche (100 scènes chacune) : garde-fou contre les recherches démesurées
+var ZMAXKM = 200;     // côté maximal de la zone d'étude pour une recherche Landsat / Sentinel-2
+var GAIN = 2.5;       // gain d'affichage (réflectance 0,4 = blanc)
+/* Rendu « joli » de l'aperçu et du JPG uniquement (le GeoTIFF 16 bits reste linéaire, gain 2,5 comme Copernicus).
+   Chaîne : réflectance / REF -> éclaircissement (gamma) -> saturation -> contraste en S (sigmoïde autour de BIAS).
+   Réglable sans toucher au code : PixSatGo.html?ref=0.30&gm=1.8&sat=1.15&ct=6&bi=0.42 */
+/* Réglages par rendu. Vraies couleurs : courbe « joli » (gamma + sigmoïde). Autres rendus : départ linéaire (gm=1, ct=0 : pas de sigmoïde),
+   réglages indépendants. ref = réflectance qui donne le blanc. */
+var TONES={
+  "true": {ref:0.26,gm:1.45,sat:1.15,ct:4,bi:0.40},
+  "false":{ref:[0.38,0.275,0.25],gm:1.25,sat:1.00,ct:2.5,bi:0.45},   /* ref par canal = balance des blancs sur le bâti : gris neutre */
+  "swir": {ref:0.40,gm:1.10,sat:1.10,ct:0,bi:0.40},
+  "xtra": {ref:[0.42,0.47,0.42],gm:1.25,sat:1.00,ct:2.5,bi:0.45}
+};
+var TONE=TONES["true"];   /* ?ref=&gm=&sat=&ct=&bi= : vraies couleurs uniquement */
+(function(){
+  try{
+    var q=new URLSearchParams(location.search);
+    Object.keys(TONE).forEach(function(k){var v=parseFloat(q.get(k));if(isFinite(v)&&v>0)TONE[k]=v;});
+  }catch(_){}
+})();
+var MAXSIDE = 3500;   // côté max de l'image exportée (px)
+var PVMAX = 900;      /* aperçu sans zone */
+var PVZ = 1600;       /* aperçu d'une zone : au plus ce côté (au-delà, légèrement dégradé par rapport à l'export) */      // côté de l'aperçu sur la carte (px)
+var SRC = {
+  pc:{base:"https://planetarycomputer.microsoft.com/api/stac/v1", coll:"landsat-c2-l2"},
+  s2:{base:"https://earth-search.aws.element84.com/v1", coll:"sentinel-2-l2a"}
+};
+var PC_SAS = "https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2";
+var SLC_DATE = "2003-05-31";
+var SATS = [
+  {id:"S2",k:"S2",src:"s2",n:"Sentinel-2 (A, B, C)",txt:"MSI · juin 2015 → aujourd'hui",from:"2015-06-23",to:null,res:10,sens:"msi",g:0,c:"#2ca25f"},
+  {id:"L9",k:"L9",src:"pc",n:"Landsat 9",txt:"OLI-2 · fin 2021 → aujourd'hui",from:"2021-10-31",to:null,res:30,sens:"oli-tirs",g:0,c:"#1f77b4"},
+  {id:"L8",k:"L8",src:"pc",n:"Landsat 8",txt:"OLI · avril 2013 → aujourd'hui",from:"2013-04-11",to:null,res:30,sens:"oli-tirs",g:0,c:"#1f77b4"},
+  {id:"L7",k:"L7",src:"pc",n:"Landsat 7",txt:"ETM+ · 1999 → janv. 2024 · bandes noires dès mai 2003",from:"1999-07-01",to:"2024-01-19",res:30,sens:"etm",g:1,c:"#b5a12c"},
+  {id:"L5",k:"L5",src:"pc",n:"Landsat 5",txt:"TM · 1984 → 2013",from:"1984-03-01",to:"2013-01-31",res:30,sens:"tm",g:1,c:"#c27c3a"},
+  {id:"L4",k:"L4",src:"pc",n:"Landsat 4",txt:"TM · 1982 → 1993",from:"1982-08-22",to:"1993-12-31",res:30,sens:"tm",g:1,c:"#c27c3a"},
+  {id:"NL",k:"NL",src:"gibs",n:"Night Lights (VIIRS)",txt:"NOAA-20 · quotidien · 500 m",from:"2024-03-25",to:null,res:500,sens:"viirs",g:2,c:"#d4a017"}
+];
+/* noms des services affichés dans les messages « indisponible » */
+var SVCN = {pc:"Landsat (Planetary Computer)", s2:"Sentinel-2 (Earth Search)", gibs:"NASA GIBS"};
+/* échec d'un service de données : message court (le détail technique reste dans la console) */
+function svcFail(src,e){
+  try{console.warn("PixSat Go – service "+src+" :",e);}catch(_){}
+  var busy=(e&&e.status===429)||/\b429\b/.test(String(e&&e.message));
+  var er=new Error(t(busy?"svcBusy":"svcDown",SVCN[src]||src)+(src==="gibs"?" ["+(e&&e.status?"HTTP "+e.status:String(e&&e.message||e))+"]":""));er.pgf=true;return er;
+}
+async function svcRun(src,fn){try{return await fn();}catch(e){if(e&&(e.pgf||e.name==="AbortError"))throw e;throw svcFail(src,e);}}
+var SATBY = {}; SATS.forEach(function(s){SATBY[s.id]=s;});
+/* Rendus : 3 canaux (ordre R, V, B de l'affichage). Chaque canal = clés d'assets possibles.
+   Vraies couleurs : Rouge, Vert, Bleu (S2 B4-B3-B2 ; Landsat 8/9 B4-B3-B2 ; Landsat 4-7 B3-B2-B1)
+   Fausses couleurs : PIR, Rouge, Vert (S2 B8-B4-B3 ; Landsat 8/9 B5-B4-B3 ; Landsat 4-7 B4-B3-B2)
+   SWIR : SWIR2, PIR étroit, Rouge (S2 B12-B8A-B4 ; Landsat 8/9 B7-B5-B4 ; Landsat 4-7 B7-B4-B3)
+   Variante « urbain » possible : SWIR2, SWIR1, Rouge (S2 B12-B11-B4 ; Landsat 8/9 B7-B6-B4). */
+var COMPOS = {
+  "true": {n:"Vraies couleurs",suf:"",ch:[["red"],["green"],["blue"]]},
+  "false":{n:"Fausses couleurs",suf:"fausses-couleurs",sufEn:"false-colour",ch:[["nir","nir08"],["red"],["green"]]},
+  "swir": {n:"SWIR",suf:"swir",ch:[["swir22"],["nir08"],["red"]]},
+  /* Xtra : PIR, SWIR 1, SWIR 2 (S2 B8-B11-B12 ; Landsat 8/9 B5-B6-B7 ; Landsat 4/5/7 B4-B5-B7) */
+  "xtra": {n:"Xtra",suf:"xtra",ch:[["nir","nir08"],["swir16"],["swir22"]]}
+};
+
+/* ---------- utilitaires ---------- */
+function sufOf(m){var c=COMPOS[m];return (m==="false"&&LANG!=="fr")?SUFFALSE[LANG]:c.suf;}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* ---------- langues : français / anglais (détection automatique, bouton FR/EN) ---------- */
+var STR={
+fr:{zoneOut:"hors vue",zname:"Nom de la zone (facultatif)",zoneT:"Zone d'étude",zoneNone:"Aucune zone",zsave:"⤓ Enregistrer",zload:"⤒ Charger",badFile:"Fichier de zone invalide.",noCover:"Aucune scène ne recouvre cette zone.",ph:"Lieu : Kourou, Le Caire…",goto:"Aller au lieu",sat:"Satellite",from:"Du",to:"Au",cc:"Nuages sur la scène · max ",search:"Rechercher",filters:"Filtres",
+ foot:"Données USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap",hint:"Tracez un rectangle sur la carte",
+ zoomMsg:"Tracez une zone pour lancer la recherche.",grp0:"Récents (niveau 2)",grp1:"Archives",
+ notFound:function(q){return "Lieu introuvable : "+q;},geoFail:function(){return "Recherche de lieu indisponible. Réessayez plus tard.";},svcDown:function(n){return "Accès "+n+" indisponible. Réessayez plus tard.";},svcBusy:function(n){return "Trop de requêtes sur "+n+". Réessayez dans quelques minutes.";},mapDown:"Fond de carte indisponible.",
+ checkDates:"Vérifiez les dates.",noData:"Aucune donnée sur cette période.",searching:"Recherche…",err:function(m){return "Erreur : "+m;},
+ trunc:function(n){return "Liste incomplète : les scènes les plus anciennes manquent. Réduisez la période.";},latest:"Dernière image",
+ count:function(v,a){return v+" scène"+(v>1?"s":"")+" sur "+a;},none:"Aucune scène.",partMore:function(n){return "+ "+n+" scène"+(n>1?"s":"")+" partielle"+(n>1?"s":"");},partLess:"Masquer les scènes partielles",noFull:"Aucune scène complète.",cloudT:"Nuages sur la scène",
+ zone:"Choisir une zone",unzone:"Retirer la zone",cancel:"Annuler",multi:"Multispectrale",simple:"Simple",dl:"↓ Télécharger",
+cloudL:"Nuages sur la scène : ",whole:"Image entière",chosen:"Zone choisie",close:"Fermer",
+ gap:"bandes noires",pvLoad:"Chargement de l'aperçu…",pvFail:"Aperçu impossible : ",prep:"Préparation du fichier…",saved:"Enregistré : ",fail:"Échec : ",
+ eBands:"Bandes manquantes pour ce capteur.",eProj:function(e){return "Projection non gérée (EPSG "+e+").";},eCommon:"Bandes sans zone commune.",
+ eOut:"La zone ne recouvre pas cette scène.",eWin:"Fenêtre de lecture vide.",
+ c_true:"Vraies couleurs",c_false:"Fausses couleurs",c_swir:"SWIR",c_xtra:"Xtra",h_true:"Observer le paysage en couleurs naturelles.",h_false:"Repérer la végétation, qui apparaît en rouge.",h_swir:"Repérer les surfaces brûlées après un incendie.",h_xtra:"Examiner les contrastes entre le bâti, les sols nus et la végétation.",cloudS:"Nuages",pvHint:"Aperçu réduit · tracez une zone pour le détail",newest:"La plus récente",modify:"Modifier",
+ mon:["","","","","","","","","","","",""]},
+en:{zoneOut:"out of view",zname:"Area name (optional)",zoneT:"Study area",zoneNone:"No area",zsave:"⤓ Save",zload:"⤒ Load",badFile:"Invalid area file.",noCover:"No scene overlaps this area.",ph:"Place: Kourou, Cairo…",goto:"Go to place",sat:"Satellite",from:"From",to:"To",cc:"Scene cloud cover · max ",search:"Search",filters:"Filters",
+ foot:"Data: USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap",hint:"Draw a rectangle on the map",
+ zoomMsg:"Draw an area to start the search.",grp0:"Recent (level 2)",grp1:"Archive",
+ notFound:function(q){return "Place not found: "+q;},geoFail:function(){return "Place search unavailable. Try again later.";},svcDown:function(n){return "Access to "+n+" unavailable. Try again later.";},svcBusy:function(n){return "Too many requests to "+n+". Try again in a few minutes.";},mapDown:"Basemap unavailable.",
+ checkDates:"Check the dates.",noData:"No data for this period.",searching:"Searching…",err:function(m){return "Error: "+m;},
+ trunc:function(n){return "Incomplete list: the oldest scenes are missing. Shorten the period.";},latest:"Latest image",
+ count:function(v,a){return v+" scene"+(v!==1?"s":"")+" of "+a;},none:"No scenes.",partMore:function(n){return "+ "+n+" partial scene"+(n!==1?"s":"");},partLess:"Hide partial scenes",noFull:"No complete scene.",cloudT:"Scene cloud cover",
+ zone:"Select an area",unzone:"Remove area",cancel:"Cancel",multi:"Multispectral",simple:"Simple",dl:"↓ Download",
+cloudL:"Scene cloud cover: ",whole:"Whole scene",chosen:"Selected area",close:"Close",
+ gap:"black stripes",pvLoad:"Loading preview…",pvFail:"Preview failed: ",prep:"Preparing file…",saved:"Saved: ",fail:"Failed: ",
+ eBands:"Bands missing for this sensor.",eProj:function(e){return "Unsupported projection (EPSG "+e+").";},eCommon:"Bands share no common area.",
+ eOut:"The area does not overlap this scene.",eWin:"Empty read window.",
+ c_true:"True colour",c_false:"False colour",c_swir:"SWIR",c_xtra:"Xtra",h_true:"See the landscape in natural colours.",h_false:"Spot vegetation, shown in red.",h_swir:"Spot burned areas after a fire.",h_xtra:"Examine contrasts between buildings, bare soil and vegetation.",cloudS:"Clouds",pvHint:"Reduced preview · draw an area for detail",newest:"Most recent",modify:"Edit"}
+};
+var SATTXT_EN={S2:"MSI · Jun 2015 → today",L9:"OLI-2 · late 2021 → today",L8:"OLI · Apr 2013 → today",L7:"ETM+ · 1999 → Jan 2024 · black stripes from May 2003",
+ L5:"TM · 1984 → 2013",L4:"TM · 1982 → 1993",L3:"MSS · 1978 → 1983 · level 1, no rendering",L2:"MSS · 1975 → 1982 · level 1, no rendering",L1:"MSS · 1972 → 1978 · level 1, no rendering"};
+var MONTHS_EN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+STR.es={zoneOut:"fuera de vista",zname:"Nombre de la zona (opcional)",zoneT:"Zona de estudio",zoneNone:"Ninguna zona",zsave:"⤓ Guardar",zload:"⤒ Cargar",badFile:"Archivo de zona no válido.",noCover:"Ninguna escena cubre esta zona.",ph:"Lugar: Kourou, El Cairo…",goto:"Ir al lugar",sat:"Satélite",from:"Desde",to:"Hasta",cc:"Nubes en la escena · máx. ",search:"Buscar",filters:"Filtros",
+ foot:"Datos: USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap",hint:"Dibuje un rectángulo en el mapa",
+ zoomMsg:"Trace una zona para iniciar la búsqueda.",grp0:"Recientes (nivel 2)",grp1:"Archivo",
+ notFound:function(q){return "Lugar no encontrado: "+q;},geoFail:function(){return "Búsqueda de lugar no disponible. Inténtelo más tarde.";},svcDown:function(n){return "Acceso a "+n+" no disponible. Inténtelo más tarde.";},svcBusy:function(n){return "Demasiadas solicitudes a "+n+". Inténtelo en unos minutos.";},mapDown:"Mapa base no disponible.",
+ checkDates:"Revise las fechas.",noData:"Sin datos en este periodo.",searching:"Buscando…",err:function(m){return "Error: "+m;},
+ trunc:function(n){return "Lista incompleta: faltan las escenas más antiguas. Reduzca el periodo.";},latest:"Última imagen",
+ count:function(v,a){return v+" escena"+(v!==1?"s":"")+" de "+a;},none:"Ninguna escena.",partMore:function(n){return "+ "+n+" escena"+(n!==1?"s":"")+" parcial"+(n!==1?"es":"");},partLess:"Ocultar las escenas parciales",noFull:"Ninguna escena completa.",cloudT:"Nubes en la escena",
+ zone:"Elegir una zona",unzone:"Quitar la zona",cancel:"Cancelar",multi:"Multiespectral",simple:"Simple",dl:"↓ Descargar",
+cloudL:"Nubes en la escena: ",whole:"Escena completa",chosen:"Zona elegida",close:"Cerrar",
+ gap:"bandas negras",pvLoad:"Cargando vista previa…",pvFail:"Vista previa imposible: ",prep:"Preparando el archivo…",saved:"Guardado: ",fail:"Error: ",
+ eBands:"Faltan bandas para este sensor.",eProj:function(e){return "Proyección no admitida (EPSG "+e+").";},eCommon:"Las bandas no comparten ninguna zona.",
+ eOut:"La zona no cubre esta escena.",eWin:"Ventana de lectura vacía.",c_true:"Colores reales",c_false:"Falso color",c_swir:"SWIR",c_xtra:"Xtra",h_true:"Observar el paisaje en colores naturales.",h_false:"Detectar la vegetación, que aparece en rojo.",h_swir:"Detectar superficies quemadas tras un incendio.",h_xtra:"Examinar los contrastes entre edificios, suelos desnudos y vegetación.",cloudS:"Nubes",pvHint:"Vista reducida · trace una zona para ver el detalle",newest:"La más reciente",modify:"Modificar"};
+STR.pt={zoneOut:"fora da vista",zname:"Nome da área (opcional)",zoneT:"Área de estudo",zoneNone:"Nenhuma área",zsave:"⤓ Salvar",zload:"⤒ Carregar",badFile:"Arquivo de área inválido.",noCover:"Nenhuma cena cobre esta área.",ph:"Local: Kourou, Cairo…",goto:"Ir ao local",sat:"Satélite",from:"De",to:"Até",cc:"Nuvens na cena · máx. ",search:"Pesquisar",filters:"Filtros",
+ foot:"Dados: USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap",hint:"Desenhe um retângulo no mapa",
+ zoomMsg:"Trace uma área para iniciar a pesquisa.",grp0:"Recentes (nível 2)",grp1:"Arquivo",
+ notFound:function(q){return "Local não encontrado: "+q;},geoFail:function(){return "Busca de local indisponível. Tente novamente mais tarde.";},svcDown:function(n){return "Acesso a "+n+" indisponível. Tente novamente mais tarde.";},svcBusy:function(n){return "Muitas solicitações a "+n+". Tente novamente em alguns minutos.";},mapDown:"Mapa base indisponível.",
+ checkDates:"Verifique as datas.",noData:"Sem dados neste período.",searching:"Pesquisando…",err:function(m){return "Erro: "+m;},
+ trunc:function(n){return "Lista incompleta: faltam as cenas mais antigas. Reduza o período.";},latest:"Última imagem",
+ count:function(v,a){return v+" cena"+(v!==1?"s":"")+" de "+a;},none:"Nenhuma cena.",partMore:function(n){return "+ "+n+" cena"+(n!==1?"s":"")+" parcia"+(n!==1?"is":"l");},partLess:"Ocultar as cenas parciais",noFull:"Nenhuma cena completa.",cloudT:"Nuvens na cena",
+ zone:"Escolher uma área",unzone:"Remover a área",cancel:"Cancelar",multi:"Multiespectral",simple:"Simples",dl:"↓ Baixar",
+cloudL:"Nuvens na cena: ",whole:"Cena inteira",chosen:"Área escolhida",close:"Fechar",
+ gap:"faixas pretas",pvLoad:"Carregando prévia…",pvFail:"Prévia impossível: ",prep:"Preparando o arquivo…",saved:"Salvo: ",fail:"Falha: ",
+ eBands:"Faltam bandas para este sensor.",eProj:function(e){return "Projeção não suportada (EPSG "+e+").";},eCommon:"As bandas não têm área em comum.",
+ eOut:"A área não cobre esta cena.",eWin:"Janela de leitura vazia.",c_true:"Cores reais",c_false:"Falsa cor",c_swir:"SWIR",c_xtra:"Xtra",h_true:"Observar a paisagem em cores naturais.",h_false:"Identificar a vegetação, que aparece em vermelho.",h_swir:"Identificar áreas queimadas após um incêndio.",h_xtra:"Examinar os contrastes entre áreas construídas, solos expostos e vegetação.",cloudS:"Nuvens",pvHint:"Pré-visualização reduzida · trace uma área para ver o detalhe",newest:"A mais recente",modify:"Alterar"};
+STR.tr={zoneOut:"görünüm dışı",zname:"Alan adı (isteğe bağlı)",zoneT:"Çalışma alanı",zoneNone:"Alan yok",zsave:"⤓ Kaydet",zload:"⤒ Yükle",badFile:"Geçersiz alan dosyası.",noCover:"Hiçbir sahne bu alanı kapsamıyor.",ph:"Yer: Kourou, Kahire…",goto:"Yere git",sat:"Uydu",from:"Başlangıç",to:"Bitiş",cc:"Sahnedeki bulut örtüsü · en çok ",search:"Ara",filters:"Filtreler",
+ foot:"Veriler: USGS · Copernicus · Microsoft Planetary Computer · © OpenStreetMap",hint:"Haritada bir dikdörtgen çizin",
+ zoomMsg:"Aramayı başlatmak için bir alan çizin.",grp0:"Güncel (seviye 2)",grp1:"Arşiv",
+ notFound:function(q){return "Yer bulunamadı: "+q;},geoFail:function(){return "Yer araması kullanılamıyor. Daha sonra tekrar deneyin.";},svcDown:function(n){return n+" erişimi kullanılamıyor. Daha sonra tekrar deneyin.";},svcBusy:function(n){return "Çok fazla istek: "+n+". Birkaç dakika sonra tekrar deneyin.";},mapDown:"Harita altlığı kullanılamıyor.",
+ checkDates:"Tarihleri kontrol edin.",noData:"Bu dönemde veri yok.",searching:"Aranıyor…",err:function(m){return "Hata: "+m;},
+ trunc:function(n){return "Liste eksik: en eski sahneler yok. Dönemi kısaltın.";},latest:"Son görüntü",
+ count:function(v,a){return v+" sahne / "+a;},none:"Sahne yok.",partMore:function(n){return "+ "+n+" kısmi sahne";},partLess:"Kısmi sahneleri gizle",noFull:"Tam sahne yok.",cloudT:"Sahnedeki bulut örtüsü",
+ zone:"Alan seç",unzone:"Alanı kaldır",cancel:"İptal",multi:"Çok bantlı",simple:"Basit",dl:"↓ İndir",
+cloudL:"Sahnedeki bulut örtüsü: ",whole:"Tüm sahne",chosen:"Seçilen alan",close:"Kapat",
+ gap:"siyah şeritler",pvLoad:"Önizleme yükleniyor…",pvFail:"Önizleme yapılamadı: ",prep:"Dosya hazırlanıyor…",saved:"Kaydedildi: ",fail:"Başarısız: ",
+ eBands:"Bu sensör için bantlar eksik.",eProj:function(e){return "Desteklenmeyen projeksiyon (EPSG "+e+").";},eCommon:"Bantların ortak alanı yok.",
+ eOut:"Alan bu sahneyle örtüşmüyor.",eWin:"Boş okuma penceresi.",c_true:"Gerçek renk",c_false:"Yanlış renk",c_swir:"SWIR",c_xtra:"Xtra",h_true:"Manzarayı doğal renklerde gözlemleyin.",h_false:"Kırmızı görünen bitki örtüsünü belirleyin.",h_swir:"Yangın sonrası yanmış alanları belirleyin.",h_xtra:"Yapılar, çıplak toprak ve bitki örtüsü arasındaki kontrastları inceleyin.",cloudS:"Bulut",pvHint:"Küçük önizleme · ayrıntı için bir alan çizin",newest:"En yeni",modify:"Düzenle"};
+var SATTXT={en:SATTXT_EN,
+ es:{S2:"MSI · jun. 2015 → hoy",L9:"OLI-2 · finales 2021 → hoy",L8:"OLI · abr. 2013 → hoy",L7:"ETM+ · 1999 → ene. 2024 · bandas negras desde mayo 2003",L5:"TM · 1984 → 2013",L4:"TM · 1982 → 1993",L3:"MSS · 1978 → 1983 · nivel 1, sin vista",L2:"MSS · 1975 → 1982 · nivel 1, sin vista",L1:"MSS · 1972 → 1978 · nivel 1, sin vista"},
+ pt:{S2:"MSI · jun. 2015 → hoje",L9:"OLI-2 · fim de 2021 → hoje",L8:"OLI · abr. 2013 → hoje",L7:"ETM+ · 1999 → jan. 2024 · faixas pretas desde maio de 2003",L5:"TM · 1984 → 2013",L4:"TM · 1982 → 1993",L3:"MSS · 1978 → 1983 · nível 1, sem visualização",L2:"MSS · 1975 → 1982 · nível 1, sem visualização",L1:"MSS · 1972 → 1978 · nível 1, sem visualização"},
+ tr:{S2:"MSI · Haz 2015 → bugün",L9:"OLI-2 · 2021 sonu → bugün",L8:"OLI · Nis 2013 → bugün",L7:"ETM+ · 1999 → Oca 2024 · Mayıs 2003'ten itibaren siyah şeritler",L5:"TM · 1984 → 2013",L4:"TM · 1982 → 1993",L3:"MSS · 1978 → 1983 · seviye 1, görüntü yok",L2:"MSS · 1975 → 1982 · seviye 1, görüntü yok",L1:"MSS · 1972 → 1978 · seviye 1, görüntü yok"}};
+/* Night Lights (VIIRS) : chaînes ajoutées */
+(function(){var N={"fr": {"grp2": "Nuit (NASA GIBS)", "nlDate": "Date", "nlLast": "Dernière image disponible", "nlTip": "Les images nocturnes permettent d'observer la répartition des éclairages artificiels. Leur rendu peut toutefois être affecté par les nuages et le clair de lune.", "nlCredit": "NASA / Black Marble / VIIRS", "footNL": "Données NASA GIBS · NASA / Black Marble / VIIRS · © OpenStreetMap", "nlNone": "Aucune image pour cette date sur cette zone (hors de la trace du satellite).", "nlNoDate": "Pas d'image à cette date. Dernière date disponible : ", "nlNoDom": "Dates disponibles : du ", "nlFound": "1 image", "nlSub": "VIIRS / NOAA-20 · 500 m", "nlDl": "↓ Télécharger · JPG", "nlInfo": "JPG · niveaux de gris"}, "en": {"grp2": "Night (NASA GIBS)", "nlDate": "Date", "nlLast": "Latest available image", "nlTip": "Night-time images show where artificial lighting is concentrated. Their appearance can, however, be affected by clouds and moonlight.", "nlCredit": "NASA / Black Marble / VIIRS", "footNL": "Data: NASA GIBS · NASA / Black Marble / VIIRS · © OpenStreetMap", "nlNone": "No image for this date over this area (outside the satellite track).", "nlNoDate": "No image on this date. Latest available date: ", "nlNoDom": "Available dates: from ", "nlFound": "1 image", "nlSub": "VIIRS / NOAA-20 · 500 m", "nlDl": "↓ Download · JPG", "nlInfo": "JPG · grayscale"}, "es": {"grp2": "Noche (NASA GIBS)", "nlDate": "Fecha", "nlLast": "Última imagen disponible", "nlTip": "Las imágenes nocturnas permiten observar la distribución de la iluminación artificial. Sin embargo, las nubes y la luz de la luna pueden afectar su aspecto.", "nlCredit": "NASA / Black Marble / VIIRS", "footNL": "Datos: NASA GIBS · NASA / Black Marble / VIIRS · © OpenStreetMap", "nlNone": "No hay imagen para esta fecha en esta zona (fuera de la trayectoria del satélite).", "nlNoDate": "No hay imagen en esta fecha. Última fecha disponible: ", "nlNoDom": "Fechas disponibles: desde el ", "nlFound": "1 imagen", "nlSub": "VIIRS / NOAA-20 · 500 m", "nlDl": "↓ Descargar · JPG", "nlInfo": "JPG · escala de grises"}, "pt": {"grp2": "Noite (NASA GIBS)", "nlDate": "Data", "nlLast": "Última imagem disponível", "nlTip": "As imagens noturnas permitem observar a distribuição da iluminação artificial. No entanto, as nuvens e o luar podem afetar o seu aspeto.", "nlCredit": "NASA / Black Marble / VIIRS", "footNL": "Dados: NASA GIBS · NASA / Black Marble / VIIRS · © OpenStreetMap", "nlNone": "Sem imagem nesta data nesta área (fora da trajetória do satélite).", "nlNoDate": "Sem imagem nesta data. Última data disponível: ", "nlNoDom": "Datas disponíveis: a partir de ", "nlFound": "1 imagem", "nlSub": "VIIRS / NOAA-20 · 500 m", "nlDl": "↓ Transferir · JPG", "nlInfo": "JPG · tons de cinzento"}, "tr": {"grp2": "Gece (NASA GIBS)", "nlDate": "Tarih", "nlLast": "Mevcut son görüntü", "nlTip": "Gece görüntüleri yapay aydınlatmanın dağılımını gözlemlemeyi sağlar. Ancak bulutlar ve ay ışığı görünümü etkileyebilir.", "nlCredit": "NASA / Black Marble / VIIRS", "footNL": "Veriler: NASA GIBS · NASA / Black Marble / VIIRS · © OpenStreetMap", "nlNone": "Bu tarihte bu alan için görüntü yok (uydu izinin dışında).", "nlNoDate": "Bu tarihte görüntü yok. Mevcut son tarih: ", "nlNoDom": "Mevcut tarihler: ", "nlFound": "1 görüntü", "nlSub": "VIIRS / NOAA-20 · 500 m", "nlDl": "↓ İndir · JPG", "nlInfo": "JPG · gri tonlama"}},T={"en": "NOAA-20 · daily · 500 m", "es": "NOAA-20 · diario · 500 m", "pt": "NOAA-20 · diário · 500 m", "tr": "NOAA-20 · günlük · 500 m"};
+  Object.keys(N).forEach(function(l){var o=N[l];Object.keys(o).forEach(function(k){STR[l][k]=o[k];});if(T[l])SATTXT[l].NL=T[l];});})();
+/* Fusion des tuiles : chaînes */
+(function(){var AT={"fr":"Toutes les tuiles","en":"All tiles","es":"Todas las teselas","pt":"Todos os mosaicos","tr":"Tüm karolar"};var M={"fr": {"merge": "Fusionner les tuiles du même jour", "tiles": "tuiles"}, "en": {"merge": "Merge same-day tiles", "tiles": "tiles"}, "es": {"merge": "Fusionar las teselas del mismo día", "tiles": "teselas"}, "pt": {"merge": "Combinar os mosaicos do mesmo dia", "tiles": "mosaicos"}, "tr": {"merge": "Aynı günün karolarını birleştir", "tiles": "karo"}};
+  Object.keys(M).forEach(function(l){STR[l].merge=M[l].merge;STR[l].tilesW=M[l].tiles;STR[l].allTiles=AT[l];});})();
+/* Garde-fou : zone trop grande */
+(function(){var B={"fr":function(a,m){return "Zone trop grande ("+a+"). Réduisez-la : "+m+" km maximum de côté.";},"en":function(a,m){return "Area too large ("+a+"). Reduce it: "+m+" km maximum per side.";},"es":function(a,m){return "Zona demasiado grande ("+a+"). Redúzcala: máximo "+m+" km por lado.";},"pt":function(a,m){return "Área grande demais ("+a+"). Reduza-a: no máximo "+m+" km por lado.";},"tr":function(a,m){return "Alan çok büyük ("+a+"). Küçültün: kenar başına en çok "+m+" km.";}};Object.keys(B).forEach(function(l){STR[l].tooBig=B[l];});})();
+var MONTHS={en:MONTHS_EN,es:["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"],pt:["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"],tr:["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"]};
+var SUFFALSE={en:"false-colour",es:"falso-color",pt:"falsa-cor",tr:"yanlis-renk"};
+var LANGS=["fr","en","es","pt","tr"];
+var LANG=(function(){
+  try{var s=localStorage.getItem("pixsatgo_lang");if(LANGS.indexOf(s)>=0)return s;}catch(_){}
+  var n=String(navigator.language||"fr").slice(0,2).toLowerCase();return LANGS.indexOf(n)>=0?n:"en";
+})();
+function t(k){var v=STR[LANG][k];return typeof v==="function"?v.apply(null,[].slice.call(arguments,1)):v;}
+function setStatus(t,err){var s=$("status");s.textContent=t;s.style.display=t?"":"none";s.className="status"+(err?" err":"");}
+function isHttp(h){return /^https?:/.test(h||"");}
+function pick(o,alts){return alts.filter(function(k){return o.assets[k]&&isHttp(o.assets[k].href);})[0]||null;}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function fmtDate(d){return LANG!=="fr"?(+d.slice(8,10))+" "+MONTHS[LANG][+d.slice(5,7)-1]+" "+d.slice(0,4):d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4);}
+function geomBounds(g){
+  var w=1e9,s=1e9,e=-1e9,n=-1e9;
+  (function rec(a){if(typeof a[0]==="number"){w=Math.min(w,a[0]);e=Math.max(e,a[0]);s=Math.min(s,a[1]);n=Math.max(n,a[1]);}else a.forEach(rec);})(g.coordinates);
+  return [w,s,e,n];
+}
+function download(name,data,type){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([data],{type:type}));
+  a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+var isMobile=function(){return !!(window.matchMedia&&window.matchMedia("(max-width:800px)").matches);};
+/* barre de résumé : filtres repliés après une recherche avec résultats (PC et mobile) */
+function shortDate(d){try{return new Date(d+"T12:00:00").toLocaleDateString(LANG,{day:"2-digit",month:"2-digit",year:"2-digit"});}catch(_){return d;}}
+function updFold(){
+  var f=document.body.classList.contains("fold"),b=$("ftoggle"),sp=b.querySelectorAll("span"),s=curSat();
+  sp[0].textContent=f?(s.src==="gibs"?s.n+" · "+shortDate(nlDate.value)+(zoneInView()?" · "+t("zoneT"):""):s.n.replace(/ \(.*\)/,"")+" · "+shortDate($("d0").value)+" → "+shortDate($("d1").value)+" · "+t("cloudS")+" ≤ "+$("cc").value+" %"+(zoneInView()?" · "+t("zoneT"):"")):t("filters");
+  sp[1].className="chev"+(f?"":" up");b.setAttribute("aria-expanded",f?"false":"true");
+}
+function setFold(v){document.body.classList.toggle("fold",v);updFold();}
+$("ftoggle").onclick=function(){setFold(!document.body.classList.contains("fold"));};
+window.addEventListener("resize",function(){if(map)map.invalidateSize();});
+var workN=0;
+function workOn(msg){workN++;$("work").querySelector("span").textContent=msg;$("work").className="pill on";}
+function workOff(){workN=Math.max(0,workN-1);if(!workN)$("work").className="pill";}
+
+/* ---------- jeton Planetary Computer ---------- */
+var pcTok=null;
+function tokOk(){return pcTok&&(Date.parse(pcTok.exp)-Date.now())>120000;}
+function ensureToken(){
+  if(tokOk())return Promise.resolve(pcTok);
+  return fetch(PC_SAS).then(function(r){if(!r.ok){var te=new Error("jeton PC : HTTP "+r.status);te.status=r.status;throw te;}return r.json();})
+    .then(function(j){pcTok={t:j.token,exp:j["msft:expiry"]};return pcTok;});
+}
+function sign(u){
+  if(pcTok&&/blob\.core\.windows\.net/.test(u))return u+(u.indexOf("?")<0?"?":"&")+pcTok.t;
+  return u;
+}
+
+/* ---------- carte ---------- */
+var map=L.map("map").fitBounds([[5.12,-52.80],[5.27,-52.60]],{animate:false});
+var baseLayer=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>"}).addTo(map);
+/* fond de carte : après quelques carreaux en échec, une pastille discrète ; elle disparaît dès qu'un carreau arrive */
+var tileErr=0;
+baseLayer.on("tileerror",function(){tileErr++;if(tileErr>=4){var n=$("mapnote");n.textContent=t("mapDown");n.className="pill on";}});
+baseLayer.on("tileload",function(){if(tileErr){tileErr=0;$("mapnote").className="pill";}});
+var tileLayer=L.layerGroup().addTo(map),hoverL=null,selL=null,ovl=null,roiRect=null,handles=[];
+
+/* la zone d'étude n'est active que si son centre est visible sur la carte */
+function zoneInView(){return !!zone&&map.getBounds().contains([(zone[1]+zone[3])/2,(zone[0]+zone[2])/2]);}
+function updZoom(force){
+  var ok=zoneInView();   /* recherche = zone d'étude obligatoire */
+  $("search").disabled=!ok;
+  var b=$("zbanner");
+  b.className="pill"+((ok||drawing||(selId&&!force))?"":" on");   /* une seule consigne à la fois : pendant le tracé, seule « Tracez un rectangle » reste */
+  $("search").title=ok?"":t("zoomMsg");
+  b.textContent=t("zoomMsg");
+}
+map.on("zoomend",updZoom);
+
+/* ---------- satellite / dates ---------- */
+var sel=$("sat");
+function buildSat(){
+  var v=sel.value;sel.innerHTML="";
+  [0,1,2].forEach(function(g){
+    var og=document.createElement("optgroup");og.label=t("grp"+g);
+    SATS.filter(function(s){return s.g===g;}).forEach(function(s){
+      var op=document.createElement("option");op.value=s.id;op.textContent=s.n+" — "+(LANG==="fr"?s.txt:SATTXT[LANG][s.id]);og.appendChild(op);
+    });
+    sel.appendChild(og);
+  });
+  if(v&&SATBY[v])sel.value=v;
+}
+buildSat();
+function curSat(){return SATBY[sel.value];}
+function updFoot(){var s=curSat();$("foot").textContent=t(s&&s.src==="gibs"?"footNL":"foot");}
+var nlDate={value:"",min:"",max:""};
+function nlMonthKey(d){return d.toISOString().slice(0,7);}
+function nlCalendar(month){
+  $("nl-date-value").textContent=fmtDate(nlDate.value);
+  if(!$("nl-calendar").open)return;
+  var first=nlDate.min.slice(0,7),last=nlDate.max.slice(0,7);
+  var monthLabel=new Intl.DateTimeFormat(LANG,{month:"long",year:"numeric",timeZone:"UTC"});
+  var weekdayLabel=new Intl.DateTimeFormat(LANG,{weekday:"short",timeZone:"UTC"});
+  var choices=[];
+  for(var m=new Date(first+"-01T00:00:00Z");nlMonthKey(m)<=last;m.setUTCMonth(m.getUTCMonth()+1)){
+    var key=nlMonthKey(m);
+    choices.push('<option value="'+key+'">'+esc(monthLabel.format(m))+'</option>');
+  }
+  var picker=$("nl-month");picker.innerHTML=choices.join("");picker.value=month;
+  var prev=$("nl-prev"),next=$("nl-next");
+  var labels={fr:["Mois précédent","Mois suivant"],en:["Previous month","Next month"],es:["Mes anterior","Mes siguiente"],pt:["Mês anterior","Próximo mês"],tr:["Önceki ay","Sonraki ay"]}[LANG];
+  prev.setAttribute("aria-label",labels[0]);next.setAttribute("aria-label",labels[1]);
+  prev.disabled=month===first;next.disabled=month===last;
+
+  var cells=[], day=new Date(month+"-01T00:00:00Z"), offset=(day.getUTCDay()+6)%7;
+  for(var i=0;i<7;i++)cells.push("<span>"+esc(weekdayLabel.format(new Date(Date.UTC(2024,0,1+i))))+"</span>");
+  for(var i=0;i<offset;i++)cells.push('<span aria-hidden="true"></span>');
+  for(;nlMonthKey(day)===month;day.setUTCDate(day.getUTCDate()+1)){
+    var date=day.toISOString().slice(0,10), number=day.getUTCDate();
+    if(date<nlDate.min||date>nlDate.max)cells.push('<span aria-hidden="true"></span>');
+    else cells.push('<button type="button" data-date="'+date+'" aria-label="'+esc(fmtDate(date))+'" aria-pressed="'+(date===nlDate.value)+'"'+(nlHas(date)?'':' disabled')+'>'+number+'</button>');
+  }
+  $("nl-days").innerHTML=cells.join("");
+}
+async function showLatestNLDate(){
+  try{
+    var periods=await nlDomains(), last=periods[periods.length-1][1];
+    if(curSat().src!=="gibs")return;
+    var currentMonth=nlDate.value.slice(0,7), viewedMonth=$("nl-month").value;
+    nlDate.max=last;
+    if($("nllast").checked||nlDate.value>last)nlDate.value=last;
+    var month=viewedMonth&&viewedMonth!==currentMonth&&viewedMonth<=last.slice(0,7)
+      ?viewedMonth:nlDate.value.slice(0,7);
+    nlCalendar(month);
+  }catch(e){
+    console.warn("PixSat Go – GIBS dates :",e);
+  }
+}
+function applySat(){
+  var s=curSat(),td=todayStr(),end=(s.to&&s.to<td)?s.to:td;
+  var nl=s.src==="gibs";
+  $("nlbox").style.display=nl?"":"none";$("rowd").style.display=$("ccbox").style.display=$("mergebox").style.display=nl?"none":"";
+  updFoot();
+  if(nl){
+    nlDate.min=s.from;nlDate.max=nlDom?nlDom[nlDom.length-1][1]:td;
+    if(!nlDate.value)nlDate.value=nlDate.max;
+    nlCalendar(nlDate.value.slice(0,7));
+    if(!nlDom&&$("nllast").checked)showLatestNLDate();
+    clearResults();return;
+  }
+  var d=new Date(end+"T00:00:00Z");d.setUTCFullYear(d.getUTCFullYear()-(s.to?2:1));
+  var start=d.toISOString().slice(0,10);if(start<s.from)start=s.from;
+  $("d0").min=$("d1").min=s.from;$("d0").max=$("d1").max=end;
+  $("d0").value=start;$("d1").value=end;
+  clearResults();
+}
+sel.onchange=applySat;
+$("nllast").onchange=function(){if(this.checked)showLatestNLDate();};
+$("nl-calendar").ontoggle=function(){if(this.open)nlCalendar(nlDate.value.slice(0,7));};
+$("nl-calendar").onkeydown=function(e){
+  if(e.key==="Escape"&&this.open){this.open=false;$("nl-date-toggle").focus();}
+};
+$("nl-month").onchange=function(){nlCalendar(this.value);};
+$("nl-prev").onclick=function(){
+  var picker=$("nl-month");nlCalendar(picker.options[picker.selectedIndex-1].value);
+  if(this.disabled)$("nl-month").focus();
+};
+$("nl-next").onclick=function(){
+  var picker=$("nl-month");nlCalendar(picker.options[picker.selectedIndex+1].value);
+  if(this.disabled)$("nl-month").focus();
+};
+$("nl-days").onclick=function(e){
+  var date=e.target.dataset.date;
+  if(!date)return;
+  nlDate.value=date;$("nllast").checked=false;
+  $("nl-calendar").open=false;nlCalendar(date.slice(0,7));$("nl-date-toggle").focus();
+};
+$("cc").oninput=function(){$("ccv").textContent=this.value;refilter();};
+
+function geocode(){
+  var q=$("q").value.trim();if(!q)return;
+  fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q))
+    .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+    .then(function(j){
+      if(!j.length){setStatus(t("notFound",q),true);return;}
+      closeCard();
+      map.setView([+j[0].lat,+j[0].lon],Math.max(MINZ,10),{animate:false});
+      updZoom();   /* le lieu recentre seulement la carte : la recherche part de la zone */
+    }).catch(function(e){try{console.warn("PixSat Go – géocodage :",e);}catch(_){}setStatus(t("geoFail"),true);});
+}
+$("goto").onclick=geocode;
+$("q").addEventListener("keydown",function(e){if(e.key==="Enter")geocode();});
+
+/* ---------- état ---------- */
+var all=[],visible=[],byId={},selId=null,ctrl=null,searched=false,showPart=false,partCount=0;
+function clearResults(){all=[];visible=[];byId={};closeCard();drawList();tileLayer.clearLayers();setStatus("");searched=false;$("tilebox").style.display="none";document.body.classList.remove("has");setFold(false);}
+
+/* ---------- normalisation ---------- */
+function platKey(f){
+  var p=String((f.properties||{}).platform||"").toLowerCase();
+  var m=p.match(/^landsat[-_ ]?(\d)$/);
+  if(m)return "L"+m[1];
+  if(p.indexOf("sentinel-2")===0)return "S2";
+  return "?";
+}
+/* la scène couvre-t-elle toute la zone ? (4 coins dans l'empreinte) */
+function inRing(r,x,y){var c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+function inGeom(g,x,y){
+  if(!g||!g.coordinates)return false;
+  var polys=g.type==="MultiPolygon"?g.coordinates:[g.coordinates];
+  return polys.some(function(p){return p&&p[0]&&inRing(p[0],x,y);});
+}
+/* part de la zone couverte par l'empreinte (échantillonnage 15×15) : 1 = couverture complète */
+function covOf(g,z,fine){
+  if(coversZone(g,z))return 1;
+  var n=fine||15,k=0;
+  for(var i=0;i<n;i++)for(var j=0;j<n;j++)if(inGeom(g,z[0]+(z[2]-z[0])*(i+.5)/n,z[1]+(z[3]-z[1])*(j+.5)/n))k++;
+  return k/(n*n);
+}
+function covTag(o){return (zone&&o.cov!=null&&o.cov<1)?" · ⚠ "+Math.max(1,Math.round(o.cov*100))+" %":"";}
+function coversZone(g,z){return [[z[0],z[1]],[z[2],z[1]],[z[2],z[3]],[z[0],z[3]]].every(function(p){return inGeom(g,p[0],p[1]);});}
+function subOf(o){return o.subBase+(o.slcOff?" · ⚠ "+t("gap"):"")+covTag(o);}
+function normalize(f,src){
+  var p=f.properties||{},a=f.assets||{},k=platKey(f);
+  var c=p["eo:cloud_cover"];
+  var KA={red:1,green:1,blue:1,nir:1,nir08:1,swir16:1,swir22:1},sa={};
+  Object.keys(a).forEach(function(n){if(KA[n]&&a[n]){sa[n]={href:a[n].href,"raster:bands":a[n]["raster:bands"]};}});
+  var sp={platform:p.platform,"proj:epsg":p["proj:epsg"],"proj:code":p["proj:code"],"grid:code":p["grid:code"],"earthsearch:boa_offset_applied":p["earthsearch:boa_offset_applied"]};
+  var o={id:f.id,src:src,k:k,dt:p.datetime||p.start_datetime||"",cloud:(typeof c==="number"&&c>=0)?c:null,geom:f.geometry,assets:sa,props:sp};
+  var parts=f.id.split("_");
+  if(src==="s2"){
+    o.label="Sentinel-2"+(p.platform?" "+String(p.platform).slice(-1).toUpperCase():"");
+    o.tile=String(p["grid:code"]||"").replace("MGRS-","");
+    o.sub=o.label.replace(" ","")+" · "+o.tile;o.subBase=o.sub;
+    var t2=a.thumbnail||a.preview;o.thumb=t2?t2.href:null;
+  }else{
+    o.label=k.replace("L","Landsat ");
+    var pr=parts[2]||"";
+    o.tile=pr.slice(0,3)+"/"+pr.slice(3);
+    o.slcOff=(k==="L7"&&o.dt.slice(0,10)>=SLC_DATE);
+    o.subBase="path/row "+o.tile+" · "+(parts[parts.length-1]||"");o.sub=o.subBase;
+    var th=src==="pc"?a.rendered_preview:(a.reduced_resolution_browse||a.thumbnail);
+    o.thumb=th?th.href:null;
+  }
+  return o;
+}
+
+/* ---------- fusion des tuiles d'un même jour (même satellite) ---------- */
+var rawItems=[],lastZn=null,rawMerge=false;
+function polysOf(g){return !g||!g.coordinates?[]:(g.type==="MultiPolygon"?g.coordinates:[g.coordinates]);}
+/* part de la zone couverte par la réunion des empreintes (échantillonnage 15×15) */
+function covUnion(list,z){
+  var n=40,k=0;
+  for(var i=0;i<n;i++)for(var j=0;j<n;j++){
+    var x=z[0]+(z[2]-z[0])*(i+.5)/n,y=z[1]+(z[3]-z[1])*(j+.5)/n;
+    if(list.some(function(m){return inGeom(m.geom,x,y);}))k++;
+  }
+  return k/(n*n);
+}
+/* pour chaque couple satellite + jour sans scène complète, ajoute une entrée « N tuiles » si la réunion couvre mieux la zone */
+function buildMerged(items,zn){
+  var groups={};
+  items.forEach(function(o){
+    if(o.members||!o.geom)return;
+    var key=o.k+"|"+o.dt.slice(0,10);(groups[key]=groups[key]||[]).push(o);
+  });
+  var out=[];
+  Object.keys(groups).forEach(function(key){
+    var g=groups[key];
+    if(g.length<2||g.some(function(o){return o.cov===1;})||!g.some(function(o){return !o.minor;}))return;
+    var byTile={};   /* une seule scène par tuile (la moins nuageuse) */
+    g.forEach(function(o){var b=byTile[o.tile];if(!b||(o.cloud==null?100:o.cloud)<(b.cloud==null?100:b.cloud))byTile[o.tile]=o;});
+    var m=Object.keys(byTile).sort().map(function(k){return byTile[k];});
+    if(m.length<2)return;
+    var cov=covUnion(m,zn),best=Math.max.apply(null,m.map(function(o){return o.cov||0;}));
+    if(cov<PARTMIN||cov<best+0.02)return;
+    var cl=m.map(function(o){return o.cloud;}),tiles=m.map(function(o){return o.tile;}).join(" + ");
+    var polys=[];m.forEach(function(o){polys=polys.concat(polysOf(o.geom));});
+    var f=m[0];
+    out.push({id:"M|"+key,src:f.src,k:f.k,dt:m.map(function(o){return o.dt;}).sort()[0],
+      cloud:cl.some(function(c){return c==null;})?null:cl.reduce(function(a,b){return a+b;},0)/cl.length,
+      geom:{type:"MultiPolygon",coordinates:polys},assets:{},props:f.props,label:f.label,tile:tiles,members:m,cov:cov,
+      slcOff:m.some(function(o){return o.slcOff;}),
+      subBase:m.length+" "+t("tilesW")+" · "+tiles,sub:""});
+  });
+  return out;
+}
+function withMerge(){return rawItems.filter(function(o){return !o.minor;}).concat(($("merge").checked&&lastZn)?buildMerged(rawItems,lastZn):[]);}
+
+/* ---------- recherche ---------- */
+async function pull(src,bbox,a,b,signal,onProg,keep,coll){
+  var cfg=SRC[src],out=[],truncated=false,nMain=0,pages=0;
+  var url=cfg.base+"/search?collections="+(coll||cfg.coll)+"&bbox="+bbox.join(",")+"&datetime="+a+"T00:00:00Z/"+b+"T23:59:59Z&limit=100";
+  while(url){
+    var r=await fetch(url,{signal:signal});
+    if(!r.ok){var he=new Error("HTTP "+r.status);he.status=r.status;throw he;}
+    var j=await r.json();
+    (j.features||[]).forEach(function(f){var o=normalize(f,src);if(keep(o)){out.push(o);if(!o.minor)nMain++;}});
+    onProg(out.length);
+    var nx=(j.links||[]).filter(function(l){return l.rel==="next";})[0];
+    if(nMain>=CAP||++pages>=MAXPAGES){truncated=!!nx;break;}
+    url=(nx&&(nx.method||"GET")==="GET")?nx.href:null;
+  }
+  return {items:out,truncated:truncated};
+}
+async function search(){
+  if(!zoneInView()){updZoom(true);return;}
+  var s=curSat(),td=todayStr();
+  if(s.src==="gibs")return searchNL(s);
+  var a=$("d0").value,b=$("d1").value;
+  if(!a||!b||a>b){setStatus(t("checkDates"),true);return;}
+  if(a<s.from)a=s.from;
+  var end=s.to||td;if(b>end)b=end;
+  if(a>b){setStatus(t("noData"),true);return;}
+  var zm=roiSizeM(zone);
+  if(Math.max(zm[0],zm[1])/1000>ZMAXKM){setStatus(t("tooBig",fmtKm(zone),ZMAXKM),true);return;}   /* zone trop grande : aucune requête */
+  var zn=zone.slice();   /* on cherche les scènes qui couvrent la zone (complètes d'abord, sinon partielles) */
+  var bbox=[+(zn[0]-0.0005).toFixed(5),+(zn[1]-0.0005).toFixed(5),+(zn[2]+0.0005).toFixed(5),+(zn[3]+0.0005).toFixed(5)];
+  if(ctrl)ctrl.abort();
+  ctrl=new AbortController();
+  $("search").disabled=true;setStatus("");workOn(t("searching"));
+  if(s.src==="pc")ensureToken().catch(function(){});
+  var errMsg=null,res=null;showPart=false;var mergeOn=$("merge").checked;
+  try{res=await pull(s.src,bbox,a,b,ctrl.signal,function(n){$("work").querySelector("span").textContent=t("searching")+" "+n;},function(o){
+    if(o.k!==s.k)return false;if(!zn)return true;
+    o.cov=covOf(o.geom,zn);if(o.cov>=PARTMIN)return true;
+    if(mergeOn){var c=covOf(o.geom,zn,40);if(c>=MERGEMIN){o.cov=c;o.minor=true;return true;}}   /* petite tuile : sert seulement à compléter une fusion */
+    return false;},s.coll);}
+  catch(e){workOff();if(e.name==="AbortError")return;errMsg=svcFail(s.src,e).message;}
+  if(res)workOff();
+  updZoom();
+  rawItems=res?res.items:[];lastZn=zn;rawMerge=mergeOn;
+  all=withMerge();
+  byId={};all.forEach(function(o){byId[o.id]=o;});
+  closeCard();searched=true;refilter(true);
+  document.body.classList.toggle("has",all.length>0);setFold(all.length>0);
+  if(errMsg)setStatus(errMsg,true);
+  else if(res.truncated)setStatus(t("trunc",all.length),true);
+  if(!errMsg&&zn&&!all.length)setStatus(t("noCover"),true);
+}
+$("search").onclick=search;
+$("merge").onchange=function(){
+  if(!searched||curSat().src==="gibs"||!lastZn)return;
+  if(this.checked&&!rawMerge){search();return;}   /* recherche faite sans fusion : les petites tuiles n'ont pas été gardées */
+  all=withMerge();byId={};all.forEach(function(o){byId[o.id]=o;});
+  showPart=false;closeCard();refilter(true);
+  document.body.classList.toggle("has",all.length>0);setFold(all.length>0);
+};
+
+/* ---------- liste ---------- */
+function refilter(rebuildTiles){
+  var max=+$("cc").value,tf=$("tile").value;
+  if(rebuildTiles){
+    var tiles={};all.forEach(function(o){tiles[o.tile]=1;});
+    var ks=Object.keys(tiles).sort();
+    $("tile").innerHTML='<option value="">'+t("allTiles")+' ('+ks.length+')</option>'+ks.map(function(k){return '<option value="'+esc(k)+'">'+esc(k)+'</option>';}).join("");
+    $("tilebox").style.display=ks.length>1?"block":"none";tf="";
+  }
+  var isPart=function(o){return o.cov!=null&&o.cov<1;};
+  var pool=all.filter(function(o){
+    if(tf&&o.tile!==tf)return false;
+    if(o.src==="gibs")return true;
+    if(o.cloud==null)return max>=100;
+    return o.cloud<=max;
+  });
+  partCount=pool.filter(isPart).length;
+  visible=pool.filter(function(o){return showPart||!isPart(o);}).sort(function(a,b){return a.dt<b.dt?1:-1;});
+  drawTiles();drawList();
+  var tot=showPart?all.length:all.filter(function(o){return !isPart(o);}).length;
+  if(tot===0&&partCount&&!showPart)setStatus("");
+  else if(all.length||rebuildTiles)setStatus(t("count",visible.length,tot));
+}
+$("tile").onchange=function(){refilter(false);};
+function drawTiles(){
+  tileLayer.clearLayers();var seen={};
+  visible.forEach(function(o){
+    if(!o.geom||seen[o.tile])return;seen[o.tile]=1;
+    L.geoJSON(o.geom,{style:{color:"#7b8794",weight:1,dashArray:"4 4",fill:false},interactive:false}).addTo(tileLayer);
+  });
+}
+function drawList(){
+  var h="";
+  visible.forEach(function(o,ix){
+    var c=Math.round(o.cloud==null?100:o.cloud),lv=c<=20?"":(c<=50?" m":" h");
+    h+='<div class="item'+(o.members?" mrg":"")+(o.id===selId?" sel":"")+'" data-id="'+esc(o.id)+'" style="--c:'+((SATBY[o.k]||{}).c||"#888")+'">'+
+       '<div><div class="d">'+esc(fmtDate(o.dt.slice(0,10)))+(ix===0?'<em class="rec">'+t("newest")+'</em>':"")+'</div><div class="m">'+esc(subOf(o))+'</div></div>'+
+       (o.src==="gibs"?'':'<div class="cl'+lv+'" title="'+t("cloudT")+'">☁ '+(o.cloud==null?"?":c+" %")+'</div>')+'</div>';
+  });
+  var tail=partCount?'<div class="more" role="button" tabindex="0">'+(showPart?t("partLess"):t("partMore",partCount))+'</div>':"";
+  $("list").innerHTML=(h||(searched?'<div class="empty">'+t(partCount&&!showPart?"noFull":"none")+'</div>':""))+tail;
+}
+function fpLayer(o,w,fill){return L.geoJSON(o.geom,{style:{color:(SATBY[o.k]||{}).c||"#555",weight:w,fillOpacity:fill},interactive:false}).addTo(map);}
+$("list").addEventListener("click",function(e){
+  if(e.target.closest(".more")){showPart=!showPart;refilter(false);return;}
+  var it=e.target.closest(".item");if(it)select(it.dataset.id);
+});
+$("list").addEventListener("mouseover",function(e){
+  var it=e.target.closest(".item");if(!it)return;var o=byId[it.dataset.id];
+  if(hoverL){map.removeLayer(hoverL);hoverL=null;}
+  if(o&&o.geom&&o.id!==selId)hoverL=fpLayer(o,2.5,0.12);
+});
+$("list").addEventListener("mouseleave",function(){if(hoverL){map.removeLayer(hoverL);hoverL=null;}});
+
+/* ---------- sélection + fiche ---------- */
+var curMode="true",kindSel="multi",roi=null,zone=null,zoneName="",drawing=false,dStart=null;   /* zone = zone d'étude de l'utilisateur (mémorisée) ; roi = zone recadrée sur la scène choisie */
+var cache=new Map(),pvTok=0,pvTimer=null,busy=false;
+
+function canExport(o){return o.src==="pc"||o.src==="s2"||o.src==="gibs";}
+function satOf(o){return SATBY[o.k];}
+function frameOf(o){return roi||geomBounds(o.geom);}
+
+function select(id){
+  var o=byId[id];if(!o)return;
+  clearOverlay();
+  selId=id;applyRoi();
+  if(hoverL){map.removeLayer(hoverL);hoverL=null;}
+  if(selL)map.removeLayer(selL);
+  selL=o.geom?fpLayer(o,3,0):null;
+  document.querySelectorAll(".item.sel").forEach(function(n){n.classList.remove("sel");});
+  var el=document.querySelector('.item[data-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
+  if(el)el.classList.add("sel");
+  cache.clear();tiffMem.clear();
+  var fb=roi||(o.geom?geomBounds(o.geom):null);
+  if(fb)map.fitBounds([[fb[1],fb[0]],[fb[3],fb[2]]],{padding:[30,30],maxZoom:roi?15:12,animate:false});
+  updZoom();
+  showCard(o);
+  if(canExport(o))schedulePreview(60);
+}
+function closeCard(){
+  $("card").className="";$("card").innerHTML="";
+  clearOverlay();roi=null;
+  if(selL){map.removeLayer(selL);selL=null;}
+  selId=null;pvTok++;clearTimeout(pvTimer);
+  document.querySelectorAll(".item.sel").forEach(function(n){n.classList.remove("sel");});
+  updZoom();
+}
+
+function showCard(o){
+  var exp="";
+  if(o.src==="gibs"){
+    exp='<div class="exp">'+
+      '<div class="mhelp nl" id="mhelp" title="'+esc(t("nlTip"))+'">'+esc(t("nlTip"))+'</div>'+
+      '<div class="zone"><button id="xzone" type="button">'+t("zone")+'</button><span id="xinfo"></span></div>'+
+      '<button id="xgo" type="button" class="go">'+t("nlDl")+'</button>'+
+      '<div class="small" id="xp"></div></div>';
+  }else if(canExport(o)){
+    var seg="";Object.keys(COMPOS).forEach(function(k){seg+='<button type="button" data-m="'+k+'" data-tip="'+esc(t("h_"+k))+'" class="'+(k===curMode?"on":"")+'"><i class="sw sw-'+k+'"></i>'+esc(t("c_"+k))+'</button>';});
+    exp='<div class="exp">'+
+      '<div class="seg four" id="xmode">'+seg+'</div><div class="mhelp" id="mhelp">'+esc(t("h_"+curMode))+'</div>'+
+      '<div class="zone"><button id="xzone" type="button">'+t("zone")+'</button><span id="xinfo"></span></div>'+
+      '<div class="seg two" id="xkind">'+
+        '<button type="button" data-k="multi" class="'+(kindSel==="multi"?"on":"")+'">'+t("multi")+'<small>GeoTIFF</small></button>'+
+        '<button type="button" data-k="jpg" class="'+(kindSel==="jpg"?"on":"")+'">'+t("simple")+'<small>JPG</small></button></div>'+
+      '<button id="xgo" type="button" class="go">'+t("dl")+'</button>'+
+      '<div class="small" id="xp"></div></div>';
+  }
+  var c=$("card");
+  c.innerHTML='<div class="hd"><h2>'+esc(o.label)+' · '+esc(fmtDate(o.dt.slice(0,10)))+'</h2><button class="x" type="button" aria-label="'+t("close")+'">×</button></div>'+
+    '<div class="meta">'+(o.src==="gibs"?esc(t("nlCredit"))+' · '+esc(subOf(o)):esc(o.dt.slice(11,16))+' UTC · '+t("cloudL")+(o.cloud==null?"?":Math.round(o.cloud)+" %")+' · '+esc(subOf(o)))+'</div>'+exp;
+  c.className="on";
+  c.querySelector(".x").onclick=closeCard;
+  if(canExport(o)){
+    if($("xmode"))$("xmode").onclick=function(e){var b=e.target.closest("button");if(!b)return;curMode=b.dataset.m;$("mhelp").textContent=t("h_"+curMode);
+      this.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);});schedulePreview(80);};
+    if($("xkind"))$("xkind").onclick=function(e){var b=e.target.closest("button");if(!b)return;kindSel=b.dataset.k;
+      this.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);});};
+    $("xzone").onclick=function(){
+      if(drawing){endDraw();return;}
+      if(zoneInView()){clearZone();schedulePreview(80);return;}
+      startDraw();
+    };
+    $("xgo").onclick=function(){if(drawing){endDraw();return;}if(!roi){startDraw();return;}doExport(o);};
+    updInfo(o);zoneLabel();
+  }
+}
+/* fenêtre déplaçable */
+$("card").addEventListener("pointerdown",function(e){
+  var hd=e.target.closest(".hd");if(!hd||e.target.closest(".x")||isMobile())return;
+  var c=$("card"),wr=$("mapwrap").getBoundingClientRect(),r=c.getBoundingClientRect();
+  var dx=e.clientX-r.left,dy=e.clientY-r.top;
+  c.style.left=(r.left-wr.left)+"px";c.style.top=(r.top-wr.top)+"px";c.style.bottom="auto";
+  try{hd.setPointerCapture(e.pointerId);}catch(_){}
+  function mv(ev){
+    var x=Math.max(0,Math.min(wr.width-r.width,ev.clientX-wr.left-dx)),y=Math.max(0,Math.min(wr.height-48,ev.clientY-wr.top-dy));
+    c.style.left=x+"px";c.style.top=y+"px";
+  }
+  function up(){hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);}
+  hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);
+});
+
+/* ---------- zone ---------- */
+function roiSizeM(r){
+  var lat=(r[1]+r[3])/2;
+  return [(r[2]-r[0])*111320*Math.cos(lat*Math.PI/180),(r[3]-r[1])*110574];
+}
+/* dimensions de l'image exportée : pixels carrés (en mètres), limitée à MAXSIDE.
+   Sans zone : résolution native du capteur. Avec une zone : grille commune de 10 m pour tous les satellites,
+   donc une même zone donne exactement la même taille en pixels (Landsat rééchantillonné en bilinéaire, au plus proche voisin pour Landsat 7 bandes noires) →
+   les images se comparent pixel à pixel (zoom et déplacement synchronisés dans EduPixSat). */
+var ZRES=10;
+function plan(o){
+  if(o.src==="gibs"){var q=nlPlan(frameOf(o));return {W:q.W,H:q.H,res:q.res};}
+  var nat=roi?ZRES:satOf(o).res,m=roiSizeM(frameOf(o));
+  var W0=m[0]/nat,H0=m[1]/nat,f=Math.min(1,MAXSIDE/Math.max(W0,H0));
+  return {W:Math.max(2,Math.round(W0*f)),H:Math.max(2,Math.round(H0*f)),res:nat/f};
+}
+function fmtKm(z){
+  var m=roiSizeM(z),f=function(v){var s=(v/1000).toFixed(v<10000?1:0);return LANG==="en"?s:s.replace(".",",");};
+  return f(m[0])+" × "+f(m[1])+" km";
+}
+function updInfo(o){
+  var el=$("xinfo");if(!el||!o)return;
+  var clipped=roi&&o.cov!=null&&o.cov<1;
+  /* export = toujours une zone : sans zone, le bouton principal sert à la tracer */
+  if(!roi){el.textContent=t("pvHint");xgoLabel();return;}
+  var p=plan(o);
+  if(o.src==="gibs"){el.innerHTML=t("chosen")+"<br>"+p.W+" × "+p.H+" px · "+Math.round(p.res)+" m · "+t("nlInfo");xgoLabel();return;}
+  var mb=Math.max(1,Math.round(p.W*p.H*6/1e6));   /* GeoTIFF 3 canaux 16 bits non compressé */
+  el.innerHTML=(clipped?"⚠ ":"")+t(roi?"chosen":"whole")+"<br>"+p.W+" × "+p.H+" px · "+Math.round(p.res)+" m · ≈ "+mb+(LANG==="fr"?" Mo":" MB");
+}
+function xgoLabel(){
+  var b=$("xgo");if(!b)return;
+  var g=byId[selId];
+  b.textContent=drawing?t("cancel"):(roi?(g&&g.src==="gibs"?t("nlDl"):t("dl")):t("zone"));
+  
+}
+/* boutons « zone » (encart latéral + fiche) */
+function zoneLabel(){
+  var txt=t(drawing?"cancel":(zoneInView()?"unzone":"zone"));
+  ["xzone","zdraw"].forEach(function(id){var b=$(id);if(b)b.textContent=txt;});
+  /* fiche : sur PC, « Retirer la zone » existe déjà dans l'encart latéral → on ne garde que l'info */
+  var xz=$("xzone");if(xz)xz.style.display=(!roi||(!drawing&&zoneInView()&&!isMobile()))?"none":"";
+  xgoLabel();
+}
+function updZoneUi(){
+  $("zbox").className="zbox"+(zone?(zoneInView()?" on":" idle"):"");
+  $("zname").style.display=zone?"":"none";
+  if($("zname").value!==zoneName)$("zname").value=zoneName;
+  if(zone)$("zname").placeholder=autoZoneName(zone);
+  $("zinfo").textContent=zone?fmtKm(zone)+(zoneInView()?"":" · "+t("zoneOut")):t("zoneNone");
+  $("zsave").disabled=!zone;
+  zoneLabel();
+}
+function clipRoi(r,fb){
+  var i=[Math.max(r[0],fb[0]),Math.max(r[1],fb[1]),Math.min(r[2],fb[2]),Math.min(r[3],fb[3])];
+  return (i[2]-i[0]>1e-4&&i[3]-i[1]>1e-4)?i:null;
+}
+function validZone(r){
+  return Array.isArray(r)&&r.length===4&&r.every(function(v){return typeof v==="number"&&isFinite(v);})&&
+    r[0]>=-180&&r[2]<=180&&r[1]>=-90&&r[3]<=90&&r[2]-r[0]>1e-4&&r[3]-r[1]>1e-4;
+}
+function saveZoneMem(){
+  try{
+    if(zone){localStorage.setItem("pixsatgo_zone",JSON.stringify(zone));localStorage.setItem("pixsatgo_zone_name",zoneName);}
+    else{localStorage.removeItem("pixsatgo_zone");localStorage.removeItem("pixsatgo_zone_name");}
+  }catch(_){}
+}
+/* nom automatique d'une zone : centre arrondi (ex. zone-4.94N-52.33W) */
+function autoZoneName(z){
+  var la=(z[1]+z[3])/2,lo=(z[0]+z[2])/2;
+  return "zone-"+Math.abs(la).toFixed(2)+(la>=0?"N":"S")+"-"+Math.abs(lo).toFixed(2)+(lo>=0?"E":"W");
+}
+/* nom utilisable dans un fichier : lettres, chiffres, espace . _ - */
+function safeName(s){return String(s||"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().replace(/\s+/g,"-");}
+/* étiquette de la zone dans les noms de fichiers : nom choisi, sinon coordonnées */
+function zoneTag(){return zone?(safeName(zoneName)||autoZoneName(zone)):"";}
+function cleanName(s){return String(s==null?"":s).replace(/[\u0000-\u001f]/g,"").slice(0,40);}
+function loadZoneName(){try{return cleanName(localStorage.getItem("pixsatgo_zone_name"));}catch(_){return "";}}
+function loadZoneMem(){try{var s=JSON.parse(localStorage.getItem("pixsatgo_zone")||"null");return validZone(s)?s:null;}catch(_){return null;}}
+/* zone recadrée sur la scène sélectionnée */
+function applyRoi(){var o=byId[selId];if(o&&o.src==="gibs"){roi=zone?zone.slice():null;return;}roi=(zone&&o&&o.geom&&clipRoi(zone,geomBounds(o.geom)))?zone.slice():null;   /* cadre = zone entière (vide en noir hors de la scène) : grille identique pour toutes les images */}
+function clearOverlay(){if(ovl){map.removeLayer(ovl);ovl=null;}if(ovlUrl){URL.revokeObjectURL(ovlUrl);ovlUrl=null;}}
+/* dessine le rectangle et les 4 poignées de la zone d'étude */
+function drawZoneLayers(){
+  if(!zone){
+    if(roiRect){map.removeLayer(roiRect);roiRect=null;}
+    handles.forEach(function(h){map.removeLayer(h);});handles=[];
+    return;
+  }
+  var c=zone,b=[[c[1],c[0]],[c[3],c[2]]];
+  if(!roiRect)roiRect=L.rectangle(b,{color:"#e8a400",weight:2,dashArray:"6 4",fill:false,interactive:false}).addTo(map);
+  else roiRect.setBounds(b);
+  var pts=[[c[3],c[0]],[c[3],c[2]],[c[1],c[2]],[c[1],c[0]]];
+  if(!handles.length){
+    pts.forEach(function(p,i){
+      var m=L.marker(p,{draggable:true,icon:L.divIcon({className:"hnd",iconSize:isMobile()?[28,28]:[14,14]})}).addTo(map);
+      m.on("drag",function(){dragHandle(i);});
+      m.on("dragend",function(){if(zone)setZone(zone,true);});
+      handles.push(m);
+    });
+  }else pts.forEach(function(p,i){handles[i].setLatLng(p);});
+}
+function afterZoneChange(){
+  applyRoi();
+  var o=byId[selId];if(o)updInfo(o);
+  updZoneUi();updZoom();
+}
+function setZone(r,doPreview){
+  if(!validZone(r))return;
+  if(drawing)endDraw();
+  zone=r.slice();saveZoneMem();drawZoneLayers();afterZoneChange();
+  var o=byId[selId];if(doPreview&&o&&canExport(o))schedulePreview(300);
+}
+function clearZone(){
+  if(drawing)endDraw();
+  zone=null;zoneName="";saveZoneMem();drawZoneLayers();afterZoneChange();
+  clearResults();   /* plus de zone = plus de recherche : on repart de zéro (liste, fiche et aperçu effacés) */
+}
+function dragHandle(i){
+  var a=handles[i].getLatLng(),b=handles[(i+2)%4].getLatLng();
+  var r=[Math.min(a.lng,b.lng),Math.min(a.lat,b.lat),Math.max(a.lng,b.lng),Math.max(a.lat,b.lat)];
+  zone=r;roiRect.setBounds([[r[1],r[0]],[r[3],r[2]]]);
+  [[r[3],r[0]],[r[3],r[2]],[r[1],r[2]],[r[1],r[0]]].forEach(function(p,k){if(k!==i)handles[k].setLatLng(p);});
+  applyRoi();var o=byId[selId];if(o)updInfo(o);
+  $("zinfo").textContent=fmtKm(zone);
+  $("zname").placeholder=autoZoneName(zone);
+}
+/* tracé du rectangle à la souris / au doigt */
+var cont=map.getContainer();
+function startDraw(){
+  drawing=true;dStart=null;map.dragging.disable();cont.style.cursor="crosshair";cont.style.touchAction="none";$("hint").className="pill on";zoneLabel();updZoom();
+}
+function endDraw(){
+  drawing=false;dStart=null;map.dragging.enable();cont.style.cursor="";cont.style.touchAction="";$("hint").className="pill";zoneLabel();updZoom();
+  if(!zone&&roiRect){map.removeLayer(roiRect);roiRect=null;}
+}
+function rectOf(a,b){return [Math.min(a.lng,b.lng),Math.min(a.lat,b.lat),Math.max(a.lng,b.lng),Math.max(a.lat,b.lat)];}
+cont.addEventListener("pointerdown",function(e){
+  if(!drawing||e.button>0||e.target.closest(".leaflet-control"))return;
+  dStart=map.mouseEventToLatLng(e);
+  try{cont.setPointerCapture(e.pointerId);}catch(_){}
+});
+cont.addEventListener("pointermove",function(e){
+  if(!drawing||!dStart)return;
+  var r=rectOf(dStart,map.mouseEventToLatLng(e)),b=[[r[1],r[0]],[r[3],r[2]]];
+  if(!roiRect)roiRect=L.rectangle(b,{color:"#e8a400",weight:2,dashArray:"6 4",fill:false,interactive:false}).addTo(map);
+  else roiRect.setBounds(b);
+});
+cont.addEventListener("pointerup",function(e){
+  if(!drawing||!dStart)return;
+  var r=rectOf(dStart,map.mouseEventToLatLng(e));
+  var big=Math.abs(r[2]-r[0])>1e-3&&Math.abs(r[3]-r[1])>1e-3;
+  endDraw();
+  if(big){zoneName="";setZone(r,true);}
+});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&drawing)endDraw();});
+$("zdraw").onclick=function(){
+  if(drawing){endDraw();return;}
+  if(zoneInView()){clearZone();schedulePreview(80);return;}
+  startDraw();
+};
+/* enregistrer / charger la zone (GeoJSON : lisible aussi par QGIS) */
+$("zsave").onclick=function(){
+  if(!zone)return;var z=zone;
+  var gj={type:"Feature",properties:{name:zoneName},bbox:z,geometry:{type:"Polygon",coordinates:[[[z[0],z[3]],[z[2],z[3]],[z[2],z[1]],[z[0],z[1]],[z[0],z[3]]]]}};
+  /* nom de fichier : lettres, chiffres, espace . _ - uniquement */
+  var safe=safeName(zoneName);
+  download((safe?safe+"-zone":autoZoneName(z))+"-pixsatgo.geojson",JSON.stringify(gj,null,1),"application/geo+json");
+};
+function zoneFromJson(j){
+  try{
+    if(!j||typeof j!=="object")return null;
+    if(Array.isArray(j))return j;
+    if(Array.isArray(j.bbox)&&j.bbox.length===4)return j.bbox;
+    var g=j.type==="FeatureCollection"?(j.features&&j.features[0]&&j.features[0].geometry):(j.type==="Feature"?j.geometry:j);
+    return (g&&g.coordinates)?geomBounds(g):null;
+  }catch(_){return null;}
+}
+function loadZoneText(txt){
+  var r=null;try{r=zoneFromJson(JSON.parse(txt));}catch(_){}
+  if(!validZone(r)){setStatus(t("badFile"),true);return false;}
+  var nm="";try{var jj=JSON.parse(txt),ft=jj&&(jj.type==="FeatureCollection"?(jj.features||[])[0]:jj);nm=cleanName(ft&&ft.properties&&typeof ft.properties.name==="string"?ft.properties.name:"");}catch(_){}
+  zoneName=nm;
+  setZone(r,true);
+  map.fitBounds([[r[1],r[0]],[r[3],r[2]]],{padding:[40,40],maxZoom:15,animate:false});
+  updZoom();
+  return true;
+}
+$("zname").oninput=function(){zoneName=cleanName(this.value);saveZoneMem();};
+$("zload").onclick=function(){$("zfile").value="";$("zfile").click();};
+$("zfile").onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  if(f.size>1e6){setStatus(t("badFile"),true);return;}
+  var rd=new FileReader();rd.onload=function(){loadZoneText(String(rd.result));};rd.readAsText(f);
+};
+
+/* ---------- lecture des COG ---------- */
+var rawOpen=function(url){return GeoTIFF.fromUrl(url);};
+/* fichiers ouverts gardés le temps de la scène (évite de relire les en-têtes à chaque zone/mode) ; vidés au changement de scène ou de jeton */
+var tiffMem=new Map(),tiffTok=null;
+var openTiff=function(url){
+  var k=url.split("?")[0];
+  if(tiffTok!==(pcTok&&pcTok.t)){tiffMem.clear();tiffTok=pcTok&&pcTok.t;}
+  var p=tiffMem.get(k);
+  if(!p){p=rawOpen(url);tiffMem.set(k,p);p.catch(function(){tiffMem.delete(k);});}
+  return p;
+};
+function interAll(list){
+  var r=list[0].slice();
+  for(var i=1;i<list.length;i++)r=[Math.max(r[0],list[i][0]),Math.max(r[1],list[i][1]),Math.min(r[2],list[i][2]),Math.min(r[3],list[i][3])];
+  return (r[2]>r[0]&&r[3]>r[1])?r:null;
+}
+function utmDef(epsg){
+  if(epsg>=32601&&epsg<=32660)return "+proj=utm +zone="+(epsg-32600)+" +datum=WGS84 +units=m +no_defs";
+  if(epsg>=32701&&epsg<=32760)return "+proj=utm +zone="+(epsg-32700)+" +south +datum=WGS84 +units=m +no_defs";
+  return null;
+}
+function epsgFromProps(p){
+  if(p["proj:epsg"])return +p["proj:epsg"];
+  var m=String(p["proj:code"]||"").match(/EPSG:(\d+)/);return m?+m[1]:null;
+}
+function bandParams(o,key){
+  var a=o.assets[key]||{},rb=(a["raster:bands"]||[])[0]||{};
+  var sc=rb.scale,off=rb.offset;
+  if(sc==null){if(o.src==="s2"){sc=1e-4;}else{sc=2.75e-5;if(off==null)off=-0.2;}}
+  /* Earth Search : boa_offset_applied=true => le décalage −0,1 est déjà intégré aux données ; le soustraire à nouveau noircit l'image */
+  if(o.src==="s2"&&o.props&&o.props["earthsearch:boa_offset_applied"]===true)off=0;
+  return {sc:sc,off:off==null?0:off};
+}
+async function pickLevel(tiff,base,outRes){
+  var n=await tiff.getImageCount(),baseRes=Math.abs(base.getResolution()[0]),best={img:base,res:baseRes};
+  for(var j=1;j<n;j++){
+    var im=await tiff.getImage(j);
+    var r=baseRes*base.getWidth()/im.getWidth();
+    if(r<=outRes*1.001&&r>best.res)best={img:im,res:r};
+  }
+  return best;
+}
+/* Lit les 3 bandes du rendu sur le cadre lon/lat opts.roi (fenêtre UTM englobante), ~opts.max px de côté. */
+async function renderScene(o,opts){
+  var spec=COMPOS[opts.mode].ch;
+  var keys=spec.map(function(alts){return pick(o,alts);});
+  if(keys.some(function(k){return !k;}))throw new Error(t("eBands"));
+  if(o.src==="pc")await svcRun("pc",ensureToken);
+  var tiffs=await svcRun(o.src,function(){return Promise.all(keys.map(function(k){return openTiff(sign(o.assets[k].href));}));});
+  var base=await svcRun(o.src,function(){return Promise.all(tiffs.map(function(t){return t.getImage(0);}));});
+  var gk=base[0].getGeoKeys()||{};
+  var epsg=gk.ProjectedCSTypeGeoKey||epsgFromProps(o.props);
+  var def=epsg?utmDef(epsg):null;
+  if(!def)throw new Error(t("eProj",epsg));
+  var ext=interAll(base.map(function(i){return i.getBoundingBox();}));
+  if(!ext)throw new Error(t("eCommon"));
+  var w=opts.roi,corners=[[w[0],w[1]],[w[2],w[1]],[w[2],w[3]],[w[0],w[3]]].map(function(p){return proj4("EPSG:4326",def,p);});
+  var xs=corners.map(function(p){return p[0];}),ys=corners.map(function(p){return p[1];});
+  var win=[Math.min.apply(null,xs),Math.min.apply(null,ys),Math.max.apply(null,xs),Math.max.apply(null,ys)];
+  var rd=interAll([ext,win]);
+  if(!rd)throw new Error(t("eOut"));
+  var minRes=Math.min.apply(null,base.map(function(i){return Math.abs(i.getResolution()[0]);}));
+  var W0=(rd[2]-rd[0])/minRes,H0=(rd[3]-rd[1])/minRes,f=Math.min(1,opts.max/Math.max(W0,H0));
+  var W=Math.max(1,Math.round(W0*f)),H=Math.max(1,Math.round(H0*f));
+  var outRes=(rd[2]-rd[0])/W;
+  /* les 3 bandes sont lues en parallèle ; opts.prog(fait,total) permet d'afficher l'avancement */
+  var done=0;
+  var arrs=await Promise.all(keys.map(async function(key,i){
+    var ck=o.id+"|"+rd.map(Math.round).join(",")+"|"+W+"x"+H+"|"+key+"|"+(opts.nearest?"n":"b");
+    var arr=opts.cache&&opts.cache.get(ck);
+    if(!arr){
+      var lv=await svcRun(o.src,function(){return pickLevel(tiffs[i],base[i],outRes);});
+      var org=base[i].getOrigin(),rs=base[i].getResolution(),sx=lv.res*(rs[0]<0?-1:1),sy=lv.res*(rs[1]<0?-1:1);
+      var x0=Math.max(0,Math.floor((rd[0]-org[0])/sx)),x1=Math.min(lv.img.getWidth(),Math.ceil((rd[2]-org[0])/sx));
+      var y0=Math.max(0,Math.floor((rd[3]-org[1])/sy)),y1=Math.min(lv.img.getHeight(),Math.ceil((rd[1]-org[1])/sy));
+      if(x1<=x0||y1<=y0)throw new Error(t("eWin"));
+      var r=await svcRun(o.src,function(){return lv.img.readRasters({window:[x0,y0,x1,y1],width:W,height:H,samples:[0],resampleMethod:opts.nearest?"nearest":"bilinear"});});
+      arr=r[0];
+      if(opts.cache){if(opts.cache.size>30)opts.cache.clear();opts.cache.set(ck,arr);}
+    }
+    done++;if(opts.prog)opts.prog(done,keys.length);
+    return arr;
+  }));
+  var prm=keys.map(function(k){return bandParams(o,k);});
+  return {W:W,H:H,epsg:epsg,roi:rd,def:def,keys:keys,arrs:arrs,prm:prm};
+}
+/* ré-échantillonne des bandes alignées UTM vers une grille lon/lat : lignes régulières en latitude (fichier)
+   ou en Mercator (aperçu sur la carte). Hors données : 0. */
+function warpLL(arrs,W,H,utm,ll,def,Wo,Ho,merc){
+  function P(lon,lat){return proj4("EPSG:4326",def,[lon,lat]);}
+  var nw=P(ll[0],ll[3]),ne=P(ll[2],ll[3]),sw=P(ll[0],ll[1]),se=P(ll[2],ll[1]);
+  function mer(lat){return Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));}
+  function unmer(y){return (2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;}
+  var m0=mer(ll[3]),m1=mer(ll[1]);
+  var out=arrs.map(function(a){return new a.constructor(Wo*Ho);});
+  for(var j=0;j<Ho;j++){
+    var lat=merc?unmer(m0+(m1-m0)*(j+0.5)/Ho):ll[3]-(ll[3]-ll[1])*(j+0.5)/Ho;
+    var v=(ll[3]-lat)/(ll[3]-ll[1]);
+    for(var i=0;i<Wo;i++){
+      var u=(i+0.5)/Wo;
+      var tx=nw[0]+(ne[0]-nw[0])*u,ty=nw[1]+(ne[1]-nw[1])*u,bx=sw[0]+(se[0]-sw[0])*u,by=sw[1]+(se[1]-sw[1])*u;
+      var x=tx+(bx-tx)*v,y=ty+(by-ty)*v;
+      var px=Math.floor((x-utm[0])/(utm[2]-utm[0])*W),py=Math.floor((utm[3]-y)/(utm[3]-utm[1])*H);
+      if(px>=0&&px<W&&py>=0&&py<H){var idx=py*W+px,q=j*Wo+i;for(var b=0;b<arrs.length;b++)out[b][q]=arrs[b][idx];}
+    }
+  }
+  return out;
+}
+function refl(arr,prm,i){return arr[i]*prm.sc+prm.off;}
+/* image affichable (aperçu carte + JPG) */
+var TCACHE={};
+function tones(mode){
+  if(TCACHE[mode])return TCACHE[mode];
+  var T=TONES[mode]||TONES["true"],TG=new Float32Array(1025),TS=new Float32Array(1025);
+  var sig=function(t){return 1/(1+Math.exp(-t));};
+  var lo=sig(-T.ct*T.bi),hi=sig(T.ct*(1-T.bi));
+  for(var i=0;i<=1024;i++){
+    var x=i/1024;
+    TG[i]=Math.pow(x,1/T.gm);
+    TS[i]=T.ct>0?(sig(T.ct*(x-T.bi))-lo)/(hi-lo):x;
+  }
+  return (TCACHE[mode]={T:T,TG:TG,TS:TS});
+}
+function composeRGBA(arrs,prm,W,H,mode){
+  var K=tones(mode||"true"),T=K.T,TG=K.TG,TS=K.TS;
+  var n=W*H,out=new Uint8ClampedArray(n*4),c=[0,0,0];
+  for(var i=0;i<n;i++){
+    if(arrs[0][i]===0||arrs[1][i]===0||arrs[2][i]===0)continue;
+    for(var k=0;k<3;k++){
+      var x=refl(arrs[k],prm[k],i)/(T.ref.length?T.ref[k]:T.ref);
+      c[k]=TG[x<=0?0:(x>=1?1024:Math.round(x*1024))];
+    }
+    var y=0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+    for(k=0;k<3;k++){
+      var v=y+T.sat*(c[k]-y);
+      out[4*i+k]=255*TS[v<=0?0:(v>=1?1024:Math.round(v*1024))];
+    }
+    out[4*i+3]=255;
+  }
+  return out;
+}
+function pack16(arrs,prm,W,H){
+  var n=W*H,out=new Uint16Array(n*3);
+  for(var i=0;i<n;i++){
+    if(arrs[0][i]===0||arrs[1][i]===0||arrs[2][i]===0)continue;
+    for(var k=0;k<3;k++){var v=Math.round(65535*GAIN*refl(arrs[k],prm[k],i));out[i*3+k]=v<1?1:(v>65535?65535:v);}
+  }
+  return out;
+}
+/* GeoTIFF WGS 84 (EPSG:4326), 3 canaux 16 bits non compressés, une seule bande de données (little-endian).
+   Écrit à la main : geotiff.js ne gère pas correctement l'écriture 16 bits.
+   Pixel = (largeur du cadre / W) × (hauteur du cadre / H) degrés ; tiepoint = coin nord-ouest du cadre. */
+function writeTif(data,W,H,fr){
+  var nb=W*H*3*2,N=14,ifdLen=2+N*12+4;
+  var extra=[],pos=8+ifdLen;
+  function alloc(n){var p=pos;pos+=n+(n&1);return p;}
+  var oBits=alloc(6),oSf=alloc(6),oScale=alloc(24),oTie=alloc(48),oKeys=alloc(32),oData=alloc(nb);
+  var buf=new ArrayBuffer(pos),dv=new DataView(buf);
+  dv.setUint8(0,0x49);dv.setUint8(1,0x49);dv.setUint16(2,42,true);dv.setUint32(4,8,true);
+  var p=8;dv.setUint16(p,N,true);p+=2;
+  function tag(id,type,count,val){dv.setUint16(p,id,true);dv.setUint16(p+2,type,true);dv.setUint32(p+4,count,true);
+    if(type===3&&count===1)dv.setUint16(p+8,val,true);else dv.setUint32(p+8,val,true);p+=12;}
+  tag(256,3,1,W);tag(257,3,1,H);tag(258,3,3,oBits);tag(259,3,1,1);tag(262,3,1,2);
+  tag(273,4,1,oData);tag(277,3,1,3);tag(278,3,1,H);tag(279,4,1,nb);tag(284,3,1,1);
+  tag(339,3,3,oSf);tag(33550,12,3,oScale);tag(33922,12,6,oTie);tag(34735,3,16,oKeys);
+  dv.setUint32(p,0,true);
+  for(var i=0;i<3;i++){dv.setUint16(oBits+2*i,16,true);dv.setUint16(oSf+2*i,1,true);}
+  dv.setFloat64(oScale,(fr[2]-fr[0])/W,true);dv.setFloat64(oScale+8,(fr[3]-fr[1])/H,true);dv.setFloat64(oScale+16,0,true);
+  [0,0,0,fr[0],fr[3],0].forEach(function(v,i){dv.setFloat64(oTie+8*i,v,true);});
+  /* GeoKeyDirectory : 3 clés = ModelType géographique, RasterPixelIsArea, GCS WGS 84 */
+  [1,1,0,3, 1024,0,1,2, 1025,0,1,1, 2048,0,1,4326].forEach(function(v,i){dv.setUint16(oKeys+2*i,v,true);});
+  for(var k=0;k<data.length;k++)dv.setUint16(oData+2*k,data[k],true);
+  return buf;
+}
+function toCanvas(rgba,W,H,black){
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  var ctx=cv.getContext("2d");
+  if(black){ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);var t=document.createElement("canvas");t.width=W;t.height=H;t.getContext("2d").putImageData(new ImageData(rgba,W,H),0,0);ctx.drawImage(t,0,0);}
+  else ctx.putImageData(new ImageData(rgba,W,H),0,0);
+  return cv;
+}
+
+/* Rendu d'une scène, ou de toutes les tuiles d'une entrée fusionnée, sur la grille Wo×Ho de la zone.
+   kind "rgba" (aperçu, JPG) ou "u16" (GeoTIFF). Les trous (valeur 0) de la première tuile sont comblés par les suivantes. */
+async function renderOut(o,opts,Wo,Ho,merc,fr,kind){
+  var list=o.members||[o],out=null,total=list.length*4,pr=list.map(function(){return 0;});
+  var tick=function(){return new Promise(function(r){setTimeout(r,0);});};   /* laisse l'écran se rafraîchir avant un calcul long */
+  /* avancement global en % : par tuile, 3 bandes lues + 1 étape de reprojection/assemblage */
+  function rep(){if(opts.pct)opts.pct(Math.min(100,Math.round(100*pr.reduce(function(a,b){return a+b;},0)/total)));}
+  var jobs=[];
+  /* lecture des tuiles : jusqu'à 2 en avance (réseau en parallèle) pour gagner du temps sans saturer la mémoire */
+  function start(i){
+    if(i>=list.length||jobs[i])return;
+    var m=list[i];
+    jobs[i]=renderScene(m,Object.assign({},opts,{nearest:!!m.slcOff,prog:function(d){pr[i]=d;rep();}})).catch(function(e){return {err:e};});
+  }
+  rep();
+  for(var i=0;i<list.length;i++){
+    start(i);start(i+1);
+    var res=await jobs[i];jobs[i]=null;
+    if(res.err){
+      var e=res.err;
+      if(list.length>1&&e&&(e.message===t("eOut")||e.message===t("eWin"))){pr[i]=4;rep();continue;}
+      throw e;
+    }
+    pr[i]=3;rep();await tick();
+    var w=warpLL(res.arrs,res.W,res.H,res.roi,fr,res.def,Wo,Ho,merc);
+    var part=kind==="u16"?pack16(w,res.prm,Wo,Ho):composeRGBA(w,res.prm,Wo,Ho,opts.mode);
+    res=null;w=null;
+    if(!out)out=part;
+    else if(kind==="u16"){for(var q=0;q<Wo*Ho;q++)if(!out[3*q]&&!out[3*q+1]&&!out[3*q+2]){out[3*q]=part[3*q];out[3*q+1]=part[3*q+1];out[3*q+2]=part[3*q+2];}}
+    else{for(var r=0;r<Wo*Ho;r++)if(!out[4*r+3]){out[4*r]=part[4*r];out[4*r+1]=part[4*r+1];out[4*r+2]=part[4*r+2];out[4*r+3]=part[4*r+3];}}
+    pr[i]=4;rep();
+  }
+  if(!out)throw new Error(t("eOut"));
+  return out;
+}
+
+/* ---------- aperçu direct sur la carte ---------- */
+function schedulePreview(delay){clearTimeout(pvTimer);pvTimer=setTimeout(runPreview,delay||300);}
+/* Aperçu : la zone est lue UNE fois, à la résolution de l'export (même grille que le fichier), puis gardée en mémoire.
+   Zoom et déplacement ne sont que de l'affichage (aucune nouvelle lecture), et le téléchargement réutilise ces données. */
+var ovlUrl=null;
+async function runPreview(){
+  var o=byId[selId];if(!o||!canExport(o))return;
+  if(o.src==="gibs")return runPreviewNL(o);
+  var tok=++pvTok,fr=frameOf(o).slice(),pv=$("xp");
+  var p=roi?plan(o):null,side=p?Math.min(Math.max(p.W,p.H),PVZ):PVMAX;   /* sans zone (cas rare) : scène entière, PVMAX px */
+  if(pv){pv.textContent="";pv.style.color="";}
+  workOn(t("pvLoad"));if(ovl)ovl.setOpacity(0.4);
+  try{
+    var Wo,Ho;
+    if(p){var kf=Math.min(1,PVZ/Math.max(p.W,p.H));Wo=Math.max(2,Math.round(p.W*kf));Ho=Math.max(2,Math.round(p.H*kf));}else{var m=roiSizeM(fr),sc=PVMAX/Math.max(m[0],m[1]);Wo=Math.max(2,Math.round(m[0]*sc));Ho=Math.max(2,Math.round(m[1]*sc));}
+    var rgba=await renderOut(o,{mode:curMode,roi:fr,max:Math.ceil(side*1.1),cache:cache,pct:function(p){if(tok===pvTok)$("work").querySelector("span").textContent=t("pvLoad")+" "+p+" %";}},Wo,Ho,true,fr,"rgba");
+    if(tok!==pvTok)return;
+    var cv=toCanvas(rgba,Wo,Ho,false);
+    var blob=await new Promise(function(r){cv.toBlob(r,"image/png");});
+    if(tok!==pvTok)return;
+    var url=URL.createObjectURL(blob);
+    if(ovl)map.removeLayer(ovl);
+    if(ovlUrl)URL.revokeObjectURL(ovlUrl);
+    ovlUrl=url;
+    ovl=L.imageOverlay(url,[[fr[1],fr[0]],[fr[3],fr[2]]],{opacity:1,interactive:false}).addTo(map);
+    if(roiRect)roiRect.bringToFront();
+    
+  }catch(e){
+    if(tok!==pvTok)return;
+    if(ovl)ovl.setOpacity(1);
+    if(pv){pv.textContent=(e&&e.pgf?"":t("pvFail"))+(e&&e.message?e.message:e);pv.style.color="#b0302a";}
+  }finally{workOff();}
+}
+
+/* ---------- export ---------- */
+function fileBase(o){
+  if(o.src==="gibs")return "viirs-nightlights-"+o.dt.slice(0,10).replace(/-/g,"");
+  var s=satOf(o);
+  var sat=o.k==="S2"?String(o.props.platform||"sentinel-2").replace("-","").toLowerCase():"landsat"+o.k.slice(1);
+  return sat+"-"+s.sens+"-"+o.dt.slice(0,10).replace(/-/g,"");
+}
+function setBusy(v){busy=v;document.querySelectorAll("#card .exp button").forEach(function(b){b.disabled=v;});}
+/* kind : "multi" (GeoTIFF WGS 84, 16 bits, 3 canaux) ou "jpg" (image simple) */
+async function doExport(o,kind){
+  kind=kind||kindSel;
+  if(busy||!o||!roi)return;   /* export réservé à une zone */
+  if(o.src==="gibs")return doExportNL(o);
+  var prog=$("xp");
+  setBusy(true);prog.style.color="";prog.textContent="";workOn(t("prep"));
+  var fr=frameOf(o).slice(),p=plan(o);
+  var suf=sufOf(curMode);
+  var zt=roi?zoneTag():"";
+  var file=fileBase(o)+(o.members?"-fusion":"")+(zt?"-"+zt:"")+(suf?"-"+suf:"")+"-pixsatgo."+(kind==="jpg"?"jpg":"tif");
+  try{
+    var oo={mode:curMode,roi:fr,max:Math.ceil(Math.max(p.W,p.H)*1.1),cache:cache,pct:function(p){$("work").querySelector("span").textContent=t("prep")+" "+p+" %";}};
+    if(kind==="jpg"){
+      var cv=toCanvas(await renderOut(o,oo,p.W,p.H,false,fr,"rgba"),p.W,p.H,true);
+      var blob=await new Promise(function(r){cv.toBlob(r,"image/jpeg",0.93);});
+      download(file,blob,"image/jpeg");
+    }else{
+      download(file,writeTif(await renderOut(o,oo,p.W,p.H,false,fr,"u16"),p.W,p.H,fr),"image/tiff");
+    }
+    prog.textContent=t("saved")+file;
+  }catch(e){
+    prog.style.color="#b0302a";
+    prog.textContent=(e&&e.pgf?"":t("fail"))+(e&&e.message?e.message:e);
+  }
+  workOff();setBusy(false);
+}
+
+/* ---------- Night Lights (VIIRS) · NASA GIBS (WMS, sans compte ni clé) ----------
+   Couche VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance : image quotidienne déjà rendue en niveaux de gris, échelle radiométrique fixe
+   (comparable d'une date à l'autre). Grille native ≈ 500 m (0,00439453125° en EPSG:4326) : aucune interpolation vers 10 m. */
+var GIBS={wms:"https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",wmts:"https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/wmts.cgi",layer:"VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance",tms:"500m",deg:0.00439453125,maxSide:2048};
+var nlDom=null;   /* périodes disponibles [[début,fin],…] lues dans le service (DescribeDomains) */
+var nlDomRequest=null;
+function nlDomains(){
+  if(!nlDomRequest){
+    nlDomRequest=loadNLDomains().catch(function(e){nlDomRequest=null;throw e;});
+  }
+  return nlDomRequest;
+}
+async function loadNLDomains(){
+  var r=await fetch(GIBS.wmts+"?SERVICE=WMTS&REQUEST=DescribeDomains&VERSION=1.0.0&LAYER="+GIBS.layer+"&TILEMATRIXSET="+GIBS.tms);
+  if(!r.ok){var e=new Error("HTTP "+r.status);e.status=r.status;throw e;}
+  var m=(await r.text()).match(/<Domain>([^<]*)<\/Domain>/);
+  var rg=m?m[1].split(",").map(function(q){var x=q.trim().split("/");return x.length>=2?[x[0].slice(0,10),x[1].slice(0,10)]:null;}).filter(Boolean):[];
+  if(!rg.length)throw new Error("GIBS : liste de dates vide");
+  nlDom=rg;return rg;
+}
+function nlHas(d){return !nlDom||nlDom.some(function(r){return d>=r[0]&&d<=r[1];});}
+function nlPrev(d){var x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()-1);return x.toISOString().slice(0,10);}
+/* grille de l'image : pas natif, plafonnée à maxSide pour les très grandes zones */
+function nlPlan(fr){
+  var W0=(fr[2]-fr[0])/GIBS.deg,H0=(fr[3]-fr[1])/GIBS.deg,f=Math.min(1,GIBS.maxSide/Math.max(W0,H0));
+  return {W:Math.max(2,Math.round(W0*f)),H:Math.max(2,Math.round(H0*f)),res:500/f};
+}
+async function nlFetch(fr,date,W,H){
+  var u=GIBS.wms+"?version=1.1.1&service=WMS&request=GetMap&layers="+GIBS.layer+"&styles=&STYLE=default&format=image%2Fpng&transparent=true&srs=EPSG%3A4326&bbox="+
+    fr.map(function(v){return +v.toFixed(6);}).join(",")+"&width="+W+"&height="+H+"&time="+date;
+  var r=await fetch(u);
+  if(!r.ok){var e=new Error("HTTP "+r.status);e.status=r.status;throw e;}
+  var b=await r.blob();
+  if(!/^image\//.test(b.type))throw new Error("GIBS : réponse inattendue");
+  return createImageBitmap(b);
+}
+function nlGrey(bm,W,H){
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  var g=cv.getContext("2d",{willReadFrequently:true});
+  g.fillStyle="#000";g.fillRect(0,0,W,H);g.drawImage(bm,0,0,W,H);
+  var id=g.getImageData(0,0,W,H),d=id.data;
+  for(var i=0;i<d.length;i+=4){var y=Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]);d[i]=d[i+1]=d[i+2]=y;d[i+3]=255;}
+  g.putImageData(id,0,0);return cv;
+}
+/* l'image contient-elle des données sur la zone ? (hors trace du satellite : pixels transparents) */
+async function nlHasData(fr,date){
+  var bm=await nlFetch(fr,date,32,32);
+  var cv=document.createElement("canvas");cv.width=cv.height=32;
+  var g=cv.getContext("2d",{willReadFrequently:true});g.drawImage(bm,0,0);
+  var d=g.getImageData(0,0,32,32).data;
+  for(var i=3;i<d.length;i+=4)if(d[i]>0)return true;
+  return false;
+}
+async function searchNL(s){
+  var fr=zone.slice();
+  if(ctrl)ctrl.abort();
+  $("search").disabled=true;setStatus("");workOn(t("searching"));
+  var date=null,msg=null;
+  try{
+    var latest=$("nllast").checked, requested=nlDate.value;
+    $("nl-calendar").open=false;
+    if(!latest&&(!requested||requested<s.from||requested>todayStr())){
+      msg=t("checkDates");
+    }else{
+      var periods=await nlDomains(), first=periods[0][0], last=periods[periods.length-1][1];
+      nlDate.max=last;
+      if(latest){
+        var d=last;
+        for(var k=0;k<12&&!date&&d>=first;k++,d=nlPrev(d)){
+          if(nlHas(d)&&await nlHasData(fr,d))date=d;
+        }
+        if(date&&$("nllast").checked){nlDate.value=date;nlCalendar(date.slice(0,7));}
+        if(!date)msg=t("nlNone");
+      }else if(!nlHas(requested)){
+        msg=t("nlNoDate")+fmtDate(last)+" ("+t("nlNoDom")+fmtDate(first)+").";
+      }else if(await nlHasData(fr,requested)){
+        date=requested;
+      }else{
+        msg=t("nlNone");
+      }
+    }
+  }catch(e){msg=(e&&e.pgf)?e.message:svcFail("gibs",e).message;}
+  workOff();$("search").disabled=false;
+  updZoom();
+  closeCard();searched=true;
+  if(!date){all=[];byId={};visible=[];refilter(true);drawList();document.body.classList.remove("has");setFold(false);setStatus(msg||t("nlNone"),true);return;}
+  var o={id:"NL-"+date,src:"gibs",k:"NL",dt:date+"T00:00:00Z",cloud:null,geom:null,assets:{},props:{},label:"Night Lights (VIIRS)",tile:"NL",subBase:t("nlSub"),sub:t("nlSub")};
+  all=[o];byId={};byId[o.id]=o;
+  refilter(true);
+  document.body.classList.add("has");setFold(true);
+  select(o.id);
+}
+async function nlRender(o){
+  var fr=frameOf(o),date=o.dt.slice(0,10),key="nl:"+date+":"+fr.join(",");
+  var hit=cache.get(key);if(hit)return hit;
+  var p=nlPlan(fr);
+  var bm=await svcRun("gibs",function(){return nlFetch(fr,date,p.W,p.H);});
+  var out={cv:nlGrey(bm,p.W,p.H),W:p.W,H:p.H,fr:fr.slice()};
+  if(cache.size>30)cache.clear();
+  cache.set(key,out);return out;
+}
+function mercY(lat){return Math.log(Math.tan(Math.PI/4+lat*Math.PI/360));}
+function mercLat(y){return (2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;}
+/* aperçu : les lignes de l'image (régulières en latitude) sont replacées en projection de la carte (Mercator), sans lissage */
+function nlMerc(r){
+  var W=r.W,H=r.H,fr=r.fr,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  var g=cv.getContext("2d");g.imageSmoothingEnabled=false;
+  var yN=mercY(fr[3]),yS=mercY(fr[1]);
+  for(var j=0;j<H;j++){
+    var lat=mercLat(yN-(j+.5)/H*(yN-yS)),i=Math.min(H-1,Math.max(0,Math.floor((fr[3]-lat)/(fr[3]-fr[1])*H)));
+    g.drawImage(r.cv,0,i,W,1,0,j,W,1);
+  }
+  return cv;
+}
+async function runPreviewNL(o){
+  if(!roi)return;
+  var tok=++pvTok,pv=$("xp"),fr=frameOf(o).slice();
+  if(pv){pv.textContent="";pv.style.color="";}
+  workOn(t("pvLoad"));if(ovl)ovl.setOpacity(0.4);
+  try{
+    var r=await nlRender(o);if(tok!==pvTok)return;
+    var blob=await new Promise(function(f){nlMerc(r).toBlob(f,"image/png");});
+    if(tok!==pvTok)return;
+    var url=URL.createObjectURL(blob);
+    if(ovl)map.removeLayer(ovl);
+    if(ovlUrl)URL.revokeObjectURL(ovlUrl);
+    ovlUrl=url;
+    ovl=L.imageOverlay(url,[[fr[1],fr[0]],[fr[3],fr[2]]],{opacity:1,interactive:false,className:"nlimg",attribution:t("nlCredit")}).addTo(map);
+    if(roiRect)roiRect.bringToFront();
+  }catch(e){
+    if(tok!==pvTok)return;
+    if(ovl)ovl.setOpacity(1);
+    if(pv){pv.textContent=(e&&e.pgf?"":t("pvFail"))+(e&&e.message?e.message:e);pv.style.color="#b0302a";}
+  }finally{workOff();}
+}
+/* JPG : grille native de la source ; en haute latitude, les lignes sont répétées (sans lissage) pour que les pixels restent carrés */
+async function doExportNL(o){
+  var prog=$("xp");
+  setBusy(true);prog.style.color="";prog.textContent="";workOn(t("prep"));
+  var zt=zoneTag(),file=fileBase(o)+(zt?"-"+zt:"")+"-pixsatgo.jpg";
+  try{
+    var r=await nlRender(o);
+    var k=Math.cos((r.fr[1]+r.fr[3])/2*Math.PI/180),Hj=k<0.95?Math.round(r.H/k):r.H;
+    var cv=document.createElement("canvas");cv.width=r.W;cv.height=Hj;
+    var g=cv.getContext("2d");g.imageSmoothingEnabled=false;g.drawImage(r.cv,0,0,r.W,r.H,0,0,r.W,Hj);
+    var blob=await new Promise(function(f){cv.toBlob(f,"image/jpeg",0.93);});
+    download(file,blob,"image/jpeg");
+    prog.textContent=t("saved")+file;
+  }catch(e){
+    prog.style.color="#b0302a";
+    prog.textContent=(e&&e.pgf?"":t("fail"))+(e&&e.message?e.message:e);
+  }
+  workOff();setBusy(false);
+}
+
+/* accès pour les tests */
+window.__sf={renderOut:renderOut,renderScene:renderScene,composeRGBA:composeRGBA,pack16:pack16,writeTif:writeTif,warpLL:warpLL,plan:plan,fileBase:fileBase,
+  setOpener:function(f){openTiff=f;tiffMem.clear();},setToken:function(t){pcTok=t;},normalize:normalize,map:map,
+  state:function(){return {all:all,visible:visible,roi:roi,zone:zone,zoneName:zoneName,selId:selId};},search:search,select:select,setRoi:setZone,loadZoneText:loadZoneText,clearZone:clearZone,exportAs:function(k){return doExport(byId[selId],k);}};
+
+/* langue */
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=t(e.dataset.i);});
+  document.querySelectorAll("[data-ph]").forEach(function(e){e.placeholder=t(e.dataset.ph);});
+  document.querySelectorAll("[data-al]").forEach(function(e){e.setAttribute("aria-label",t(e.dataset.al));});
+  $("lang").value=LANG;
+  if(nlDate.value)nlCalendar(nlDate.value.slice(0,7));
+  buildSat();updFoot();updZoneUi();updZoom();drawList();updFold();
+  if(searched)refilter(false);
+  var o=byId[selId];if(o)showCard(o);
+}
+$("lang").onchange=function(){
+  LANG=this.value;
+  try{localStorage.setItem("pixsatgo_lang",LANG);}catch(_){}
+  applyLang();
+};
+window.__sf.setLang=function(l){LANG=l;applyLang();};
+
+map.on("moveend",function(){updZoom();updZoneUi();});
+
+/* démarrage */
+zone=loadZoneMem();zoneName=zone?loadZoneName():"";drawZoneLayers();
+applyLang();applySat();updZoom();
+if(zone)map.fitBounds([[zone[1],zone[0]],[zone[3],zone[2]]],{padding:[40,40],maxZoom:15,animate:false});
+})();
+</script>
+</body>
+</html>

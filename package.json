@@ -1,0 +1,11 @@
+{
+  "name": "pixsatgo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PixSat Go : recherche rapide d'images Landsat 4-9 et Sentinel-2 et export JPG ou GeoTIFF (compagnon d'EduPixSat)",
+  "author": "Gwenaël Régnier",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tools/check.mjs"
+  }
+}

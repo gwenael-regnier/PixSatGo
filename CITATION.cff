@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Si vous utilisez PixSat Go dans un travail, un cours ou une publication, merci de le citer ainsi."
+title: "PixSat Go"
+type: software
+version: "1.0.0"
+license: MIT
+url: "https://pixsatgo.grweb.fr/"
+repository-code: "https://github.com/gwenael-regnier/PixSatGo"
+authors:
+  - family-names: "Régnier"
+    given-names: "Gwenaël"
+    email: "edupixsat@grweb.fr"
+abstract: >-
+  Outil web sans installation pour chercher rapidement des images Landsat 4-9
+  et Sentinel-2 sur une zone tracée sur la carte, les prévisualiser et les
+  exporter en JPG ou en GeoTIFF (par exemple pour EduPixSat). Interface en
+  français, anglais, espagnol, portugais et turc.
+keywords:
+  - télédétection
+  - images satellite
+  - Landsat
+  - Sentinel-2
+  - enseignement de la géographie
+  - remote sensing
+  - satellite imagery
+  - geography education
