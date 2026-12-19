@@ -8,6 +8,10 @@ Author: Gwenaël Régnier — contact: edupixsat@grweb.fr
 
 **Try it online: <https://pixsatgo.grweb.fr/>** — source code: <https://github.com/gwenael-regnier/PixSatGo>
 
+![PixSat Go: Sentinel-2 scene list and export of an area drawn over the Istanbul region, false colour](docs/capture-ecran.jpg)
+
+*Sentinel-2A image of 5 September 2026, false colour, area drawn over the Istanbul region. Contains modified Copernicus Sentinel data 2026. Basemap © OpenStreetMap contributors.*
+
 ## What it does
 
 - pan the map or search a place, then draw the study area;

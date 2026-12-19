@@ -8,6 +8,10 @@ Auteur : Gwenaël Régnier — contact : edupixsat@grweb.fr
 
 **Essayer en ligne : <https://pixsatgo.grweb.fr/>** — code source : <https://github.com/gwenael-regnier/PixSatGo> — ressources pédagogiques : <https://www.satellite.grweb.fr>
 
+![PixSat Go : liste des scènes Sentinel-2 et export d'une zone tracée sur la région d'Istanbul, en fausses couleurs](docs/capture-ecran.jpg)
+
+*Image Sentinel-2A du 5 septembre 2026, fausses couleurs, zone tracée sur la région d'Istanbul. Contains modified Copernicus Sentinel data 2026. Fond de carte © les contributeurs d'OpenStreetMap.*
+
 ## Ce que fait l'outil
 
 - se placer sur la carte (déplacement ou recherche d'un lieu) puis tracer la zone d'étude ;
