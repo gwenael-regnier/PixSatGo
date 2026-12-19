@@ -1,5 +1,7 @@
 # PixSat Go
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25428655.svg)](https://doi.org/10.5281/zenodo.25428655)
+
 A web tool to **quickly search Landsat 4-9 and Sentinel-2 images** over an area of your choice, preview them and **export them as JPG or GeoTIFF**. Built for teachers who prepare a lesson or look for images to work on in [EduPixSat](https://edupixsat.grweb.fr/). No installation, no account, no API key. Interface in French, English, Spanish, Portuguese and Turkish.
 
 Author: Gwenaël Régnier — contact: edupixsat@grweb.fr
@@ -24,4 +26,13 @@ PixSat Go hosts no imagery: it queries public services (USGS Landsat via Microso
 
 ## Licence
 
-MIT License, © 2026 Gwenaël Régnier. See `LICENSE`. Citation: see `CITATION.cff`.
+MIT License, © 2026 Gwenaël Régnier. See `LICENSE`.
+
+## Cite this software
+
+Régnier, G. (2026). *PixSat Go* (version 1.0.0) [Computer software]. https://doi.org/10.5281/zenodo.25428655
+
+- DOI for all versions (preferred): [10.5281/zenodo.25428655](https://doi.org/10.5281/zenodo.25428655)
+- DOI for version 1.0.0: [10.5281/zenodo.25428656](https://doi.org/10.5281/zenodo.25428656)
+
+See also `CITATION.cff`.
